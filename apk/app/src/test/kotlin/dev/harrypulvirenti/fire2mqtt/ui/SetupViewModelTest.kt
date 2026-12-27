@@ -1,5 +1,7 @@
 package dev.harrypulvirenti.fire2mqtt.ui
 
+import dev.harrypulvirenti.fire2mqtt.data.ArtworkKey
+import dev.harrypulvirenti.fire2mqtt.data.ArtworkSettings
 import dev.harrypulvirenti.fire2mqtt.data.DetectionSettings
 import kotlinx.coroutines.flow.flowOf
 import android.app.Application
@@ -59,6 +61,7 @@ class SetupViewModelTest {
         repository = mockk(relaxed = true)
         coEvery { repository.load() } returns SETTINGS
         every { repository.detectionSettings } returns flowOf(DetectionSettings())
+        every { repository.artworkSettings } returns flowOf(ArtworkSettings())
         permissionChecker = mockk {
             every { hasWriteSecureSettings() } returns true
             every { enableAll() } returns true
@@ -568,5 +571,35 @@ class SetupViewModelTest {
         assertFalse(ok.copy(connection = ConnState.Failed).canStart)
         assertFalse(ok.copy(perms = Perms(accessibility = true, notification = false)).canStart)
         assertFalse(ok.copy(perms = Perms(accessibility = false, notification = true)).canStart)
+    }
+
+    // --- artwork priority ---
+
+    @Test fun `artwork order moves persist through the repository`() = runTest(dispatcher) {
+        val vm = vm()
+        advanceUntilIdle()
+
+        vm.moveArtworkKey(ArtworkKey.ART, 1)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(ArtworkKey.ALBUM_ART, ArtworkKey.ART, ArtworkKey.DISPLAY_ICON),
+            vm.state.value.artwork.keyOrder,
+        )
+        coVerify(exactly = 1) {
+            repository.setArtworkOrder(listOf(ArtworkKey.ALBUM_ART, ArtworkKey.ART, ArtworkKey.DISPLAY_ICON))
+        }
+    }
+
+    @Test fun `artwork order never moves past the ends`() = runTest(dispatcher) {
+        val vm = vm()
+        advanceUntilIdle()
+
+        vm.moveArtworkKey(ArtworkKey.ART, -1)          // already first
+        vm.moveArtworkKey(ArtworkKey.DISPLAY_ICON, 1)  // already last
+        advanceUntilIdle()
+
+        assertEquals(ArtworkSettings.DEFAULT_KEY_ORDER, vm.state.value.artwork.keyOrder)
+        coVerify(exactly = 0) { repository.setArtworkOrder(any()) }
     }
 }

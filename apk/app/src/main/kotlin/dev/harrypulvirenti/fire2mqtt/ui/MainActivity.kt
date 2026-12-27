@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
                         onRecheck = vm::refreshPermissions,
                         onConfirmWithFocusChange = vm::updateConfirmWithFocus,
                         onConfirmDelayStep = vm::stepConfirmDelay,
+                        onArtworkMove = vm::moveArtworkKey,
                     )
                 }
             }

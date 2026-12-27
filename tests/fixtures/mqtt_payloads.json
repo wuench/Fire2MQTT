@@ -6,7 +6,7 @@
     "fire_os": "8.2.2.1",
     "ip": "192.168.1.50",
     "mac": "de:ad:be:ef:00:01",
-    "schema_version": 2,
+    "schema_version": 3,
     "app_version": "0.2.0-beta5",
     "app_version_code": 2
   },

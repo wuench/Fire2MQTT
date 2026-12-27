@@ -14,6 +14,7 @@ import dev.harrypulvirenti.fire2mqtt.R
 import dev.harrypulvirenti.fire2mqtt.commands.CommandRouter
 import dev.harrypulvirenti.fire2mqtt.commands.Fire2MqttAccessibilityService
 import dev.harrypulvirenti.fire2mqtt.media.AudioPlaybackWatcher
+import dev.harrypulvirenti.fire2mqtt.media.MediaEvent
 import dev.harrypulvirenti.fire2mqtt.media.MediaSessionWatcher
 import dev.harrypulvirenti.fire2mqtt.media.PlaybackStateMapper
 import dev.harrypulvirenti.fire2mqtt.mqtt.AppPayload
@@ -21,6 +22,7 @@ import dev.harrypulvirenti.fire2mqtt.mqtt.DevicePayload
 import dev.harrypulvirenti.fire2mqtt.mqtt.Fire2MqttClient
 import dev.harrypulvirenti.fire2mqtt.mqtt.InstalledAppsPayload
 import dev.harrypulvirenti.fire2mqtt.mqtt.MqttConfig
+import dev.harrypulvirenti.fire2mqtt.mqtt.PlaybackPayload
 import dev.harrypulvirenti.fire2mqtt.mqtt.ScreenPayload
 import dev.harrypulvirenti.fire2mqtt.mqtt.TopicSchema
 import dev.harrypulvirenti.fire2mqtt.mqtt.WireJson
@@ -33,8 +35,10 @@ import dev.harrypulvirenti.fire2mqtt.system.VolumeWatcher
 import dev.harrypulvirenti.fire2mqtt.data.SettingsRepository
 import dev.harrypulvirenti.fire2mqtt.ui.MainActivity
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.serialization.encodeToString
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.inject
@@ -204,10 +208,27 @@ class Fire2MqttService : Service() {
 
             // Playback events: MediaSession metadata/state merged with the
             // session-independent audio_state, so apps that publish no MediaSession
-            // (e.g. F1 TV) still report playing via active audio playback.
+            // (e.g. F1 TV) still report playing via active audio playback. The watcher
+            // also emits artwork for the same session; it rides its own retained topic,
+            // so the playback stream is fanned out through a channel here.
+            val playbackEvents = Channel<PlaybackPayload>(Channel.UNLIMITED)
+            launch {
+                mediaWatcher.mediaEvents()
+                    .catch { logger.e(it) { "Media session pipeline error: ${it.message}" } }
+                    .collect { event ->
+                        when (event) {
+                            is MediaEvent.Playback -> playbackEvents.trySend(event.payload)
+                            is MediaEvent.Artwork -> client.publish(
+                                TopicSchema.stateArtwork(prefix, deviceId),
+                                WireJson.encodeToString(event.payload),
+                                retain = true,
+                            )
+                        }
+                    }
+            }
             launch {
                 combine(
-                    mediaWatcher.playbackEvents(),
+                    playbackEvents.receiveAsFlow(),
                     audioWatcher.audioStateFlow(),
                 ) { playback, audioState ->
                     // Restamp so an audio_state-only change doesn't republish the last session

@@ -1,7 +1,7 @@
 from homeassistant.const import Platform
 
 DOMAIN = "fire2mqtt"
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 DEFAULT_TOPIC_PREFIX = "fire2mqtt"
 DEFAULT_IDLE_TIMEOUT = 10  # minutes on launcher before reporting "off"
@@ -65,6 +65,7 @@ TOPIC_STATE_APP = "{prefix}/{device_id}/state/app"
 TOPIC_STATE_SCREEN = "{prefix}/{device_id}/state/screen"
 TOPIC_STATE_VOLUME = "{prefix}/{device_id}/state/volume"
 TOPIC_STATE_APPS = "{prefix}/{device_id}/state/apps"
+TOPIC_STATE_ARTWORK = "{prefix}/{device_id}/state/artwork"
 TOPIC_CMD_LAUNCH = "{prefix}/{device_id}/cmd/launch"
 TOPIC_CMD_KEY = "{prefix}/{device_id}/cmd/key"
 TOPIC_CMD_VOLUME = "{prefix}/{device_id}/cmd/volume"
@@ -92,6 +93,10 @@ SCREENSAVER_PACKAGES = frozenset({
 # HA rejects states longer than 255 chars; cap coerced strings so a buggy or
 # malicious MQTT publisher can't blow up entity updates or bloat the recorder.
 MAX_PAYLOAD_STR_LENGTH = 255
+
+# Base64 artwork travels on its own topic and is downscaled by the APK
+# (512px JPEG q75), so the encoded string stays in the low tens of kB.
+MAX_ARTWORK_B64_LENGTH = 600_000
 
 MEDIA_SESSION_STATE_NONE = 0
 MEDIA_SESSION_STATE_STOPPED = 1

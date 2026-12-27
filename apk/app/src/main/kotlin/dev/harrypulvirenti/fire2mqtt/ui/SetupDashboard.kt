@@ -45,6 +45,8 @@ import dev.harrypulvirenti.fire2mqtt.ui.components.SecondaryButton
 import dev.harrypulvirenti.fire2mqtt.ui.components.StepperRow
 import dev.harrypulvirenti.fire2mqtt.ui.components.ToggleRow
 import dev.harrypulvirenti.fire2mqtt.ui.components.TlsToggle
+import dev.harrypulvirenti.fire2mqtt.data.ArtworkKey
+import dev.harrypulvirenti.fire2mqtt.ui.components.ArtworkOrderRow
 import dev.harrypulvirenti.fire2mqtt.ui.components.TopicPreview
 import dev.harrypulvirenti.fire2mqtt.ui.components.TvDesignScale
 import dev.harrypulvirenti.fire2mqtt.ui.theme.Fire2MqttTheme
@@ -65,6 +67,7 @@ fun SetupDashboard(
     onRecheck: () -> Unit = {},
     onConfirmWithFocusChange: (Boolean) -> Unit = {},
     onConfirmDelayStep: (Int) -> Unit = {},
+    onArtworkMove: (ArtworkKey, Int) -> Unit = { _, _ -> },
 ) {
     val c = Fire2MqttTheme.colors
     val hostFocus = remember { FocusRequester() }
@@ -146,6 +149,27 @@ fun SetupDashboard(
                                 onDecrease = { onConfirmDelayStep(-1) },
                                 onIncrease = { onConfirmDelayStep(1) },
                             )
+                        }
+                    }
+                    Card {
+                        Eyebrow(stringResource(R.string.card_artwork))
+                        Spacer(Modifier.height(14.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                            Text(
+                                stringResource(R.string.artwork_hint),
+                                color = c.text4,
+                                style = Fire2MqttTheme.type.hint,
+                            )
+                            state.artwork.keyOrder.forEachIndexed { index, key ->
+                                ArtworkOrderRow(
+                                    label = stringResource(key.labelRes),
+                                    hint = stringResource(R.string.artwork_order_hint),
+                                    position = index + 1,
+                                    total = state.artwork.keyOrder.size,
+                                    onMoveUp = { onArtworkMove(key, -1) },
+                                    onMoveDown = { onArtworkMove(key, 1) },
+                                )
+                            }
                         }
                     }
                 }

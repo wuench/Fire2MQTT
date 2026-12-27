@@ -63,12 +63,13 @@ class AppModule {
             context.getExternalFilesDir(null)?.let { java.io.File(it, CorrectionLog.FILE_NAME) },
         ).also { correctionLog = it }
 
-    /** ComponentName isn't a graph type — build it from the app context. */
+    /** ComponentName isn't a graph type — build it from the app context. Artwork order comes from the settings store. */
     @Factory
-    fun mediaSessionWatcher(context: Context): MediaSessionWatcher =
+    fun mediaSessionWatcher(context: Context, settings: SettingsRepository): MediaSessionWatcher =
         MediaSessionWatcher(
             context,
             ComponentName(context, MediaNotificationListener::class.java),
+            settings.artworkSettings,
         )
 
     /** Same ComponentName requirement as MediaSessionWatcher (session access goes through it). */

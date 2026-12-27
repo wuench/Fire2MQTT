@@ -80,6 +80,18 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    /** Artwork key priority; the watcher reads it live, so reordering takes effect immediately. */
+    val artworkSettings: Flow<ArtworkSettings> = context.settingsDataStore.data.map { prefs ->
+        ArtworkSettings(ArtworkSettings.parseOrder(prefs[KEY_ARTWORK_ORDER]))
+    }.distinctUntilChanged()
+
+    /** Saves the artwork key order in one edit. */
+    suspend fun setArtworkOrder(order: List<ArtworkKey>) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[KEY_ARTWORK_ORDER] = ArtworkSettings.serialize(order)
+        }
+    }
+
     /** One-shot snapshot of [settings]. */
     suspend fun load(): MqttSettings = settings.first()
 
@@ -138,6 +150,7 @@ class SettingsRepository(private val context: Context) {
 
         private val KEY_CONFIRM_FOCUS    = stringPreferencesKey("detect_confirm_focus")
         private val KEY_CONFIRM_DELAY_MS = stringPreferencesKey("detect_confirm_delay_ms")
+        private val KEY_ARTWORK_ORDER    = stringPreferencesKey("artwork_key_order")
 
         private const val DEFAULT_HOST         = ""
         private const val DEFAULT_PORT         = 1883

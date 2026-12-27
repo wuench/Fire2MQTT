@@ -2,6 +2,7 @@ package dev.harrypulvirenti.fire2mqtt.ui
 
 import androidx.compose.runtime.Immutable
 import dev.harrypulvirenti.fire2mqtt.R
+import dev.harrypulvirenti.fire2mqtt.data.ArtworkSettings
 import dev.harrypulvirenti.fire2mqtt.data.DetectionSettings
 
 /**
@@ -66,6 +67,7 @@ data class SetupUiState(
     val probeMessage: TextValue? = null,
     /** Opt-in current-app detection aid (off by default). */
     val detection: DetectionSettings = DetectionSettings(),
+    val artwork: ArtworkSettings = ArtworkSettings(),
     /** False until the off-thread initial load completes; gates the launch splash. */
     val ready: Boolean = false,
 ) {

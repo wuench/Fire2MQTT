@@ -616,6 +616,62 @@ fun StepperRow(
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
+ * Artwork priority — UP/DOWN on the remote moves a source within the order.
+ * Greyed out and skipped by focus while [enabled] is false.
+ * ──────────────────────────────────────────────────────────────────────── */
+
+@Composable
+fun ArtworkOrderRow(
+    label: String,
+    hint: String,
+    position: Int,
+    total: Int,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = Fire2MqttTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val focusScale by animateTvFocusScale(focused)
+
+    Row(
+        modifier
+            .fillMaxWidth()
+            .onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (e.key) {
+                    Key.DirectionUp -> { if (position > 1) onMoveUp(); true }
+                    Key.DirectionDown -> { if (position < total) onMoveDown(); true }
+                    else -> false
+                }
+            }
+            .tvFocus(focused, { focusScale }, fieldShape, c.surface2, c.line, c.ember,
+                Fire2MqttTheme.focus.ringWidth)
+            .clickable(interaction, indication = null) {}
+            .padding(horizontal = 22.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "#$position",
+            color = if (focused) c.ember else c.text,
+            style = Fire2MqttTheme.type.value,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.width(48.dp),
+        )
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, color = c.text, style = Fire2MqttTheme.type.label)
+            Spacer(Modifier.height(3.dp))
+            Text(hint.uppercase(), color = c.text4, style = Fire2MqttTheme.type.hint)
+        }
+        Text("▲", color = if (focused) c.ember else c.text4, style = Fire2MqttTheme.type.label)
+        Spacer(Modifier.width(14.dp))
+        Text("▼", color = if (focused) c.ember else c.text4, style = Fire2MqttTheme.type.label)
+    }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
  * Topic preview + deferred QR card
  * ──────────────────────────────────────────────────────────────────────── */
 

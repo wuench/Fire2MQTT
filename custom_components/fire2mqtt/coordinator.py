@@ -18,6 +18,7 @@ from .const import (
     DOMAIN,
     TOPIC_STATE_APP,
     TOPIC_STATE_APPS,
+    TOPIC_STATE_ARTWORK,
     TOPIC_STATE_DEVICE,
     TOPIC_STATE_PLAYBACK,
     TOPIC_STATE_SCREEN,
@@ -38,6 +39,7 @@ from .network_remote import (
 )
 from .schema import (
     AppPayload,
+    ArtworkPayload,
     DevicePayload,
     InstalledAppsPayload,
     PlaybackPayload,
@@ -69,6 +71,7 @@ _MQTT_FALLBACK_KEYS = frozenset({"HOME", "BACK"})
 class Fire2MqttData:
     online: bool = False
     playback: dict[str, Any] = field(default_factory=dict)
+    artwork: dict[str, Any] = field(default_factory=dict)
     app: dict[str, Any] = field(default_factory=dict)
     screen: dict[str, Any] = field(default_factory=dict)
     volume: dict[str, Any] = field(default_factory=dict)
@@ -120,6 +123,7 @@ class Fire2MqttCoordinator(DataUpdateCoordinator[Fire2MqttData]):
             (TOPIC_STATE_PLAYBACK, self._on_playback),
             (TOPIC_STATE_APP, self._on_app),
             (TOPIC_STATE_APPS, self._on_apps),
+            (TOPIC_STATE_ARTWORK, self._on_artwork),
             (TOPIC_STATE_SCREEN, self._on_screen),
             (TOPIC_STATE_VOLUME, self._on_volume),
             (TOPIC_STATE_DEVICE, self._on_device_info),
@@ -226,6 +230,15 @@ class Fire2MqttCoordinator(DataUpdateCoordinator[Fire2MqttData]):
             return
         self._note_live_message(msg)
         self.data.playback = PlaybackPayload.from_raw(parsed, logger=_LOGGER)
+        self.async_set_updated_data(self.data)
+
+    @callback
+    def _on_artwork(self, msg: mqtt.ReceiveMessage) -> None:
+        parsed = self._parse_json(msg.payload)
+        if parsed is None:
+            return
+        self._note_live_message(msg)
+        self.data.artwork = ArtworkPayload.from_raw(parsed, logger=_LOGGER)
         self.async_set_updated_data(self.data)
 
     @callback

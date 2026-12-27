@@ -67,6 +67,21 @@ data class VolumePayload(
 )
 
 @Serializable
+data class ArtworkPayload(
+    val mime: String = "image/jpeg",
+    /** Base64 (no line wraps) of the encoded artwork; empty means "no artwork right now". */
+    @SerialName("data_b64") val dataB64: String,
+    /** sha256 of the encoded bytes (first 16 hex chars), so HA can skip unchanged art. */
+    val hash: String = "",
+    val ts: Long = System.currentTimeMillis(),
+) {
+    companion object {
+        /** The "nothing playing / no artwork in the session" payload. */
+        fun empty() = ArtworkPayload(dataB64 = "", hash = "")
+    }
+}
+
+@Serializable
 data class DevicePayload(
     val model: String,
     @SerialName("fire_os") val fireOs: String,

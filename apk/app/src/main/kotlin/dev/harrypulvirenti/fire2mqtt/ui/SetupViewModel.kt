@@ -8,6 +8,8 @@ import dev.harrypulvirenti.fire2mqtt.R
 import dev.harrypulvirenti.fire2mqtt.data.DetectionSettings
 import dev.harrypulvirenti.fire2mqtt.data.PermissionChecker
 import dev.harrypulvirenti.fire2mqtt.data.ProvisioningConfig
+import dev.harrypulvirenti.fire2mqtt.data.ArtworkKey
+import dev.harrypulvirenti.fire2mqtt.data.ArtworkSettings
 import dev.harrypulvirenti.fire2mqtt.data.SettingsRepository
 import dev.harrypulvirenti.fire2mqtt.mqtt.BrokerStatus
 import dev.harrypulvirenti.fire2mqtt.service.BrokerSession
@@ -57,6 +59,7 @@ class SetupViewModel(
         initialLoad = viewModelScope.launch {
             val s = repository.load() // DataStore reads on its own IO executor
             val detection = repository.detectionSettings.first()
+            val artwork = repository.artworkSettings.first()
             val snap = permSnapshot()
             val current = _state.value
             _state.value = current.copy(
@@ -68,6 +71,7 @@ class SetupViewModel(
                 deviceId    = s.deviceId,
                 topicPrefix = s.topicPrefix,
                 detection   = detection,
+                artwork     = artwork,
                 // A service stop can arrive while the initial settings read is suspended.
                 connectionMessage = if (current.canRestart) current.connectionMessage
                     else TextValue.TextResource(if (s.host.isBlank()) R.string.msg_no_broker else R.string.msg_not_tested),
@@ -171,6 +175,20 @@ class SetupViewModel(
 
     fun stepConfirmDelay(steps: Int) = updateDetection {
         it.copy(confirmDelayMs = it.confirmDelayMs + steps * DetectionSettings.CONFIRM_DELAY_STEP_MS)
+    }
+
+    // Artwork priority. UP/DOWN on the dashboard moves one source within the fallback
+    // order; the watcher reads the persisted flow straight away.
+
+    /** UP/DOWN from the dashboard's artwork rows; clamped at the ends, persisted by the repo. */
+    fun moveArtworkKey(key: ArtworkKey, delta: Int) {
+        val order = _state.value.artwork.keyOrder.toMutableList()
+        val from = order.indexOf(key)
+        val to = (from + delta).coerceIn(0, order.lastIndex)
+        if (from < 0 || from == to) return
+        order.add(to, order.removeAt(from))
+        _state.value = _state.value.copy(artwork = ArtworkSettings(order)).settingsChanged()
+        viewModelScope.launch { repository.setArtworkOrder(order) }
     }
 
     fun updateUseTls(value: Boolean) {

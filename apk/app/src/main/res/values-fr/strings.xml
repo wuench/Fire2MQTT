@@ -94,4 +94,12 @@
     <string name="detect_confirm_focus_hint">Pour appareils lents · SELECT pour basculer</string>
     <string name="detect_confirm_delay">Délai de confirmation</string>
     <string name="detect_stepper_hint">GAUCHE / DROITE pour modifier</string>
+
+    <!-- Priorité de l\'illustration -->
+    <string name="card_artwork">Illustration</string>
+    <string name="artwork_hint">La pochette est prise de la première source qui l\'a. UP / DOWN réordonne.</string>
+    <string name="artwork_order_hint">Ordre de priorité pour la pochette</string>
+    <string name="artwork_key_art">Pochette du titre</string>
+    <string name="artwork_key_album_art">Pochette de l\'album</string>
+    <string name="artwork_key_display_icon">Icône de l\'app</string>
 </resources>

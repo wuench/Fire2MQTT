@@ -1,6 +1,7 @@
 """Fire2MQTT media player entity."""
 from __future__ import annotations
 
+import base64
 import datetime
 import logging
 
@@ -290,6 +291,27 @@ class Fire2MqttMediaPlayer(Fire2MqttEntity, MediaPlayerEntity):
     @property
     def media_album_name(self) -> str | None:
         return self.coordinator.data.playback.get("album")
+
+    @property
+    def media_image_hash(self) -> str | None:
+        """The APK stamps artwork with a sha256 prefix; HA uses it to skip
+        unchanged images when building the proxy cache-buster."""
+        return self.coordinator.data.artwork.get("hash") or None
+
+    async def async_get_media_image(self) -> tuple[bytes | None, str | None]:
+        """Serve the current track's artwork as the entity picture.
+
+        HA core generates the proxy URL, token and cache-busting from the
+        returned bytes — the APK delivers base64 over MQTT, no URL needed.
+        """
+        data_b64 = self.coordinator.data.artwork.get("data_b64")
+        if not data_b64:
+            return None, None
+        try:
+            raw = base64.b64decode(data_b64)
+        except (ValueError, TypeError):
+            return None, None
+        return raw, self.coordinator.data.artwork.get("mime") or "image/jpeg"
 
     @property
     def media_duration(self) -> float | None:
