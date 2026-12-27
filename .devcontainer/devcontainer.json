@@ -1,0 +1,27 @@
+{
+  "name": "fire2mqtt-dev",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "runArgs": ["--name", "fire2mqtt-dev"],
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "fwcd.kotlin",
+        "vscjava.vscode-gradle",
+        "ms-python.python"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python"
+      }
+    }
+  },
+  "containerEnv": {
+    "GRADLE_USER_HOME": "/home/vscode/.gradle"
+  },
+  "mounts": [
+    "source=fire2mqtt-gradlecache,target=/home/vscode/.gradle,type=volume",
+    "source=fire2mqtt-android,target=/home/vscode/.android,type=volume"
+  ],
+  "postCreateCommand": "[ -x .venv/bin/pytest ] || (python3 -m venv .venv && .venv/bin/pip install -q pytest-homeassistant-custom-component)"
+}
