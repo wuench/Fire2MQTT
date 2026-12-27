@@ -120,14 +120,18 @@ coexist cleanly on one broker.
 
 ### Curated app state detection (schema v2)
 
-Out of the box, correct `playing` / `paused` / `idle` states for 19 apps, each with a friendly
+Out of the box, correct `playing` / `paused` / `idle` states for 35 apps, each with a friendly
 name, icon, and an entry in the app-launcher source list:
 
-**Streaming:** Crunchyroll · Netflix · Prime Video · F1 TV · YouTube · Disney+ · Twitch · Max (HBO) · Apple TV · Nuvio · Mediaset Infinity · RaiPlay
+**Streaming:** Crunchyroll · Netflix · Prime Video · F1 TV · YouTube · Disney+ · Twitch · Max (HBO) · Apple TV · Nuvio · Mediaset Infinity · RaiPlay · SmartTube · Hulu · YouTube Kids · Play Movies & TV · Tubi · Pluto TV · PBS · Xumo Play · Crackle · FXNOW · Fandango
 
 **Self-hosted:** Jellyfin · Plex · Emby · Kodi · Wholphin · Dream Player
 
-**Music:** Spotify
+**Music:** Spotify · YouTube Music
+
+**News:** NBC News · ESPN
+
+**Weather:** The Weather Channel · MyRadar
 
 The `source_list` on your `media_player` entity is populated dynamically from whichever
 of the above apps are actually installed on your stick, so source select only shows
@@ -210,7 +214,7 @@ Then open the app on the Fire TV and enter your broker address, username/passwor
 
 After setup, open **Configure** on the integration. **Settings** has:
 
-- **Enabled apps**: choose which of the 16 curated apps appear in the source list and get launch buttons. Useful if you want fewer entities or don't have certain apps installed.
+- **Enabled apps**: choose which of the 35 curated apps appear in the source list and get launch buttons. Useful if you want fewer entities or don't have certain apps installed.
 - **Idle timeout** (1–120 min, default 10 min): how long the stick can sit on the home screen launcher before the media player state switches from `idle` to `off`.
 - **State detection rules override**: advanced option to supply a custom JSON ruleset that overrides or extends the built-in playback state detection for a specific app.
 

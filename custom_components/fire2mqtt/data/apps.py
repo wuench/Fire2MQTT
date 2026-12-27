@@ -115,6 +115,9 @@ CURATED_APPS: dict[str, AppInfo] = {
         friendly_name="Apple TV",
         category="streaming",
         icon_mdi="mdi:apple",
+        # Sony BRAVIA TVs ship their own Apple TV build alongside the
+        # Amazon/Fire TV one; alias it so detection + launch resolve.
+        alt_packages=("com.apple.atve.sony.appletv",),
     ),
     "kodi": AppInfo(
         package="org.xbmc.kodi",
@@ -149,6 +152,103 @@ CURATED_APPS: dict[str, AppInfo] = {
     "raiplay": AppInfo(
         package="it.rainet.androidtv",
         friendly_name="RaiPlay",
+        category="streaming",
+        icon_mdi="mdi:television-play",
+    ),
+    # Added from a Sony BRAVIA app-list audit (Dec 2026).
+    "smarttube": AppInfo(
+        package="org.smarttube.stable",
+        friendly_name="SmartTube",
+        category="streaming",
+        icon_mdi="mdi:youtube",
+    ),
+    "hulu": AppInfo(
+        package="com.hulu.livingroomplus",
+        friendly_name="Hulu",
+        category="streaming",
+        icon_mdi="mdi:television-play",
+    ),
+    "youtube_music": AppInfo(
+        package="com.google.android.youtube.tvmusic",
+        friendly_name="YouTube Music",
+        category="music",
+        icon_mdi="mdi:youtube",
+    ),
+    "youtube_kids": AppInfo(
+        package="com.google.android.youtube.tvkids",
+        friendly_name="YouTube Kids",
+        category="streaming",
+        icon_mdi="mdi:youtube",
+    ),
+    "play_movies_tv": AppInfo(
+        package="com.google.android.videos",
+        friendly_name="Play Movies & TV",
+        category="streaming",
+        icon_mdi="mdi:movie-open",
+    ),
+    "tubi": AppInfo(
+        package="com.tubitv",
+        friendly_name="Tubi",
+        category="streaming",
+        icon_mdi="mdi:television-play",
+    ),
+    "pluto_tv": AppInfo(
+        package="tv.pluto.android",
+        friendly_name="Pluto TV",
+        category="streaming",
+        icon_mdi="mdi:television-play",
+    ),
+    "pbs": AppInfo(
+        package="com.pbs.video",
+        friendly_name="PBS",
+        category="streaming",
+        icon_mdi="mdi:television-play",
+    ),
+    "xumo_play": AppInfo(
+        package="com.xumo.xumo.tv",
+        friendly_name="Xumo Play",
+        category="streaming",
+        icon_mdi="mdi:television-play",
+    ),
+    "crackle": AppInfo(
+        package="com.crackle.androidtv",
+        friendly_name="Crackle",
+        category="streaming",
+        icon_mdi="mdi:television-play",
+    ),
+    "nbc_news": AppInfo(
+        package="com.zumobi.msnbc",
+        friendly_name="NBC News",
+        category="news",
+        icon_mdi="mdi:newspaper",
+    ),
+    "weather_channel": AppInfo(
+        package="com.weathergroup.twc",
+        friendly_name="The Weather Channel",
+        category="weather",
+        icon_mdi="mdi:weather-cloudy",
+    ),
+    "myradar": AppInfo(
+        package="com.acmeaom.android.myradar",
+        friendly_name="MyRadar",
+        category="weather",
+        icon_mdi="mdi:radar",
+    ),
+    "espn": AppInfo(
+        package="com.espn.score_center",
+        friendly_name="ESPN",
+        category="news",
+        icon_mdi="mdi:trophy",
+    ),
+    "fandango": AppInfo(
+        package="air.com.vudu.air.DownloaderTablet",
+        friendly_name="Fandango",
+        category="streaming",
+        icon_mdi="mdi:movie-open",
+    ),
+    "fxnow": AppInfo(
+        package="com.fxnetworks.fxnow",
+        friendly_name="FXNOW",
         category="streaming",
         icon_mdi="mdi:television-play",
     ),

@@ -170,6 +170,91 @@ CURATED_RULES: dict[str, list] = {
         {"paused": {"media_session_state": 2}},
         "idle",
     ],
+
+    # ── Sony BRAVIA app audit batch (Dec 2026) ───────────────────────────
+    # Added from an app-list audit of a Sony XR-65X93L. Assumed to follow the
+    # standard MediaSession convention like most other curated apps. Not yet
+    # verified via dumpsys on each.
+    "org.smarttube.stable": [
+        {"playing": {"media_session_state": 3}},
+        {"paused": {"media_session_state": 2}},
+        "idle",
+    ],
+    "com.hulu.livingroomplus": [
+        {"playing": {"media_session_state": 3}},
+        {"paused": {"media_session_state": 2}},
+        "idle",
+    ],
+    "com.google.android.youtube.tvmusic": [
+        {"playing": {"media_session_state": 3}},
+        {"paused": {"media_session_state": 2}},
+        "idle",
+    ],
+    "com.google.android.youtube.tvkids": [
+        {"playing": {"media_session_state": 3}},
+        {"paused": {"media_session_state": 2}},
+        "idle",
+    ],
+    "com.google.android.videos": [
+        {"playing": {"media_session_state": 3}},
+        {"paused": {"media_session_state": 2}},
+        "idle",
+    ],
+    "com.tubitv": [
+        {"playing": {"media_session_state": 3}},
+        {"paused": {"media_session_state": 2}},
+        "idle",
+    ],
+    "tv.pluto.android": [
+        {"playing": {"media_session_state": 3}},
+        {"paused": {"media_session_state": 2}},
+        "idle",
+    ],
+    "com.pbs.video": [
+        {"playing": {"media_session_state": 3}},
+        {"paused": {"media_session_state": 2}},
+        "idle",
+    ],
+    "com.xumo.xumo.tv": [
+        {"playing": {"media_session_state": 3}},
+        {"paused": {"media_session_state": 2}},
+        "idle",
+    ],
+    "com.crackle.androidtv": [
+        {"playing": {"media_session_state": 3}},
+        {"paused": {"media_session_state": 2}},
+        "idle",
+    ],
+    "com.zumobi.msnbc": [
+        {"playing": {"media_session_state": 3}},
+        {"paused": {"media_session_state": 2}},
+        "idle",
+    ],
+    "com.weathergroup.twc": [
+        {"playing": {"media_session_state": 3}},
+        {"paused": {"media_session_state": 2}},
+        "idle",
+    ],
+    "com.acmeaom.android.myradar": [
+        {"playing": {"media_session_state": 3}},
+        {"paused": {"media_session_state": 2}},
+        "idle",
+    ],
+    "com.espn.score_center": [
+        {"playing": {"media_session_state": 3}},
+        {"paused": {"media_session_state": 2}},
+        "idle",
+    ],
+    "air.com.vudu.air.DownloaderTablet": [
+        {"playing": {"media_session_state": 3}},
+        {"paused": {"media_session_state": 2}},
+        "idle",
+    ],
+    "com.fxnetworks.fxnow": [
+        {"playing": {"media_session_state": 3}},
+        {"paused": {"media_session_state": 2}},
+        "idle",
+    ],
 }
 
 # Fallback for any foreground package that isn't in CURATED_RULES (and has no user
