@@ -35,7 +35,7 @@ data class ArtworkSettings(
         fun parseOrder(raw: String?): List<ArtworkKey> {
             val names = raw.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
             val known = names
-                .mapNotNull { name -> ArtworkKey.entries.firstOrNull { it.name == name } }
+                .mapNotNull { name -> ArtworkKey.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } }
                 .distinct()
             return (known + DEFAULT_KEY_ORDER.filterNot { it in known }).ifEmpty { DEFAULT_KEY_ORDER }
         }

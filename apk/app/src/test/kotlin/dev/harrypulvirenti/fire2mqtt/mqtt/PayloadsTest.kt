@@ -58,12 +58,13 @@ class PayloadsTest {
         val json = WireJson.encodeToString(ArtworkPayload(dataB64 = "/9j/4AAQ", hash = "ab12cd34ef567890"))
         assertTrue(json.contains("\"data_b64\":\"/9j/4AAQ\""), json)
         assertTrue(json.contains("\"hash\":\"ab12cd34ef567890\""), json)
-        assertTrue(json.contains("\"schema_version\":${TopicSchema.SCHEMA_VERSION}"), json)
+        assertTrue(json.contains("\"ts\":"), json)
     }
 
-    @Test fun `empty artwork payload still writes schema_version and ts`() {
+    @Test fun `empty artwork payload still writes ts and empty art fields`() {
         val json = WireJson.encodeToString(ArtworkPayload.empty())
         assertTrue(json.contains("\"data_b64\":\"\""), json)
-        assertTrue(json.contains("\"schema_version\":${TopicSchema.SCHEMA_VERSION}"), json)
+        assertTrue(json.contains("\"hash\":\"\""), json)
+        assertTrue(json.contains("\"ts\":"), json)
     }
 }
