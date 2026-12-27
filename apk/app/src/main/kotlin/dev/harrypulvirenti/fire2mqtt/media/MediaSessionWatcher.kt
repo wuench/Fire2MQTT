@@ -82,7 +82,7 @@ class MediaSessionWatcher(
     /** The last reported foreground app; consulted only when no session metadata exists. */
     private val foregroundPackage: () -> String? = { ForegroundAppWatcher.current },
     /** Emits every reported foreground package, so artwork re-resolves without a session. */
-    foregroundChanges: Flow<String?> = ForegroundAppWatcher.currentPackage,
+    private val foregroundChanges: Flow<String?> = ForegroundAppWatcher.currentPackage,
 ) {
     private val manager = context.getSystemService(MediaSessionManager::class.java)
 
