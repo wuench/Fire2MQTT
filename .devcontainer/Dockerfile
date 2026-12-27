@@ -28,7 +28,7 @@ RUN mkdir -p "$ANDROID_HOME/cmdline-tools" \
  && mv /tmp/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest" \
  && rm -f /tmp/cmdline.zip \
  && yes | sdkmanager --licenses >/dev/null \
- && sdkmanager --install "platform-tools" "platforms;android-37" "build-tools;36.0.0" "build-tools;37.0.0" \
+ && sdkmanager --install "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" "build-tools;37.0.0" \
  && chown -R vscode:vscode "$ANDROID_HOME"
 
 # System Gradle matches the repo wrapper (apk/gradle/wrapper) so bare `gradle`
