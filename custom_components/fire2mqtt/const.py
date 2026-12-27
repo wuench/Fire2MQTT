@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+import re
+
 from homeassistant.const import Platform
 
 DOMAIN = "fire2mqtt"
@@ -11,6 +15,7 @@ CONF_TOPIC_PREFIX = "topic_prefix"
 CONF_ENABLED_APPS = "enabled_apps"
 CONF_IDLE_TIMEOUT = "idle_timeout"
 CONF_STATE_DETECTION_RULES_OVERRIDE = "state_detection_rules_override"
+CONF_RELEASE_REPO = "release_repo"
 CONF_FIRE_TV_IP = "fire_tv_ip"
 # Broker settings collected during ADB provisioning, pushed to the app so the user
 # never types credentials on the Fire TV remote.
@@ -49,14 +54,43 @@ EXTRA_BROKER_PASSWORD = "broker_password"
 EXTRA_TOPIC_PREFIX = "topic_prefix"
 EXTRA_DEVICE_ID = "device_id"
 EXTRA_USE_TLS = "use_tls"
-GITHUB_LATEST_RELEASE_URL = (
-    "https://api.github.com/repos/Harrypulvirenti/Fire2MQTT/releases/latest"
-)
-# The release matching the integration's own version (APK and integration ship in lockstep).
-GITHUB_RELEASE_BY_TAG_URL = (
-    "https://api.github.com/repos/Harrypulvirenti/Fire2MQTT/releases/tags/v{version}"
-)
-GITHUB_RELEASES_URL = "https://github.com/Harrypulvirenti/Fire2MQTT/releases"
+# GitHub releases used by the ADB provisioning path: the .apk asset of the release
+# matching the integration version (APK and integration ship in lockstep). The repo
+# defaults to upstream; a fork points CONF_RELEASE_REPO at its own repo (integration
+# options) to install and update from its releases instead. The API (download) and the
+# page URL (update entity) derive from the same repo so the two never disagree.
+DEFAULT_RELEASE_REPO = "Harrypulvirenti/Fire2MQTT"
+RELEASE_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+
+
+def github_release_api_urls(repo: str = DEFAULT_RELEASE_REPO) -> tuple[str, str]:
+    """(latest, by-tag) GitHub API release URLs for *repo*."""
+    return (
+        f"https://api.github.com/repos/{repo}/releases/latest",
+        f"https://api.github.com/repos/{repo}/releases/tags/v{{version}}",
+    )
+
+
+def github_releases_page_url(repo: str = DEFAULT_RELEASE_REPO) -> str:
+    """Human browsable releases page for *repo*."""
+    return f"https://github.com/{repo}/releases"
+
+
+GITHUB_LATEST_RELEASE_URL, GITHUB_RELEASE_BY_TAG_URL = github_release_api_urls()
+GITHUB_RELEASES_URL = github_releases_page_url()
+
+
+def resolve_release_repo(entry) -> str:
+    """The GitHub repo (owner/name) the APK is fetched from for *entry*.
+
+    Options win over data; anything empty falls back to upstream. Shared by the
+    update entity, the re-provision button and the config flow.
+    """
+    for source in (getattr(entry, "options", None), getattr(entry, "data", None)):
+        repo = (source or {}).get(CONF_RELEASE_REPO, "")
+        if isinstance(repo, str) and repo.strip():
+            return repo.strip()
+    return DEFAULT_RELEASE_REPO
 
 TOPIC_STATUS = "{prefix}/{device_id}/status"
 TOPIC_STATE_DEVICE = "{prefix}/{device_id}/state/device"

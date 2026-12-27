@@ -8,7 +8,7 @@ from unittest.mock import ANY, AsyncMock, patch
 import pytest
 from homeassistant.core import HomeAssistant
 
-from custom_components.fire2mqtt.const import ADB_PORT
+from custom_components.fire2mqtt.const import ADB_PORT, CONF_RELEASE_REPO, DEFAULT_RELEASE_REPO
 from tests.conftest import TOPIC_DEVICE, TOPIC_STATUS
 
 UPDATE = "update.fire_tv_test_device_app"
@@ -67,8 +67,39 @@ async def test_install_pushes_apk_over_adb_with_device_ip(
             "update", "install", {"entity_id": UPDATE}, blocking=True
         )
     # recovery_config is rebuilt from HA's MQTT integration (None when none is set up);
-    # the install must target the IP the device reported, on the ADB port.
-    mock.assert_awaited_once_with(hass, "10.0.0.77", ADB_PORT, recovery_config=ANY)
+    # the install must target the IP the device reported, on the ADB port, from the
+    # entry's release repo (upstream when no option is set).
+    mock.assert_awaited_once_with(
+        hass, "10.0.0.77", ADB_PORT, recovery_config=ANY, release_repo=DEFAULT_RELEASE_REPO
+    )
+
+
+async def test_release_repo_option_drives_release_url_and_install(
+    hass: HomeAssistant, online, mock_mqtt_subscribe, setup_integration
+):
+    """Pointing the entry at a fork's releases changes both the entity's release URL
+    and where the APK is downloaded from."""
+    hass.config_entries.async_update_entry(
+        setup_integration,
+        options={**setup_integration.options, CONF_RELEASE_REPO: "wuench/Fire2MQTT"},
+    )
+    await hass.async_block_till_done()
+    # The entry's update listener reloaded it; the entity now points at the fork.
+    assert hass.states.get(UPDATE).attributes["release_url"] == (
+        "https://github.com/wuench/Fire2MQTT/releases"
+    )
+
+    await mock_mqtt_subscribe.deliver(TOPIC_DEVICE, _device("0.1.0", ip="10.0.0.77"))
+    await hass.async_block_till_done()
+
+    mock = AsyncMock()
+    with patch("custom_components.fire2mqtt.adb_provision.async_update_apk", mock):
+        await hass.services.async_call(
+            "update", "install", {"entity_id": UPDATE}, blocking=True
+        )
+    mock.assert_awaited_once_with(
+        hass, "10.0.0.77", ADB_PORT, recovery_config=ANY, release_repo="wuench/Fire2MQTT"
+    )
 
 
 async def test_install_raises_when_ip_unknown(hass: HomeAssistant, online, mock_mqtt_subscribe):

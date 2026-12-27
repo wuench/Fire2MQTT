@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.fire2mqtt.adb_provision import ProvisionError, ProvisionResult
-from custom_components.fire2mqtt.const import ADB_PORT
+from custom_components.fire2mqtt.const import ADB_PORT, DEFAULT_RELEASE_REPO
 from tests.conftest import TOPIC_APPS, TOPIC_CMD_LAUNCH, TOPIC_DEVICE, TOPIC_STATUS
 
 BUTTON = "button.fire_tv_test_device_launch_app"
@@ -67,7 +67,9 @@ async def test_reprovision_pushes_config_over_adb(
         await hass.services.async_call(
             "button", "press", {"entity_id": REPROVISION}, blocking=True
         )
-    provision.assert_awaited_once_with(hass, "10.0.0.88", config, ADB_PORT)
+    provision.assert_awaited_once_with(
+        hass, "10.0.0.88", config, ADB_PORT, release_repo=DEFAULT_RELEASE_REPO
+    )
 
 
 async def test_reprovision_pushes_the_saved_custom_user(

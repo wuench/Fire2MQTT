@@ -15,7 +15,13 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.loader import async_get_integration
 
 from . import Fire2MqttConfigEntry
-from .const import ADB_PORT, DOMAIN, GITHUB_RELEASES_URL
+from .const import (
+    ADB_PORT,
+    DEFAULT_RELEASE_REPO,
+    DOMAIN,
+    github_releases_page_url,
+    resolve_release_repo,
+)
 from .coordinator import Fire2MqttCoordinator
 from .entity import Fire2MqttEntity
 
@@ -30,17 +36,28 @@ async def async_setup_entry(
     coordinator = entry.runtime_data.coordinator
     # The integration's own version is the latest APK we'd push (lockstep releases).
     integration = await async_get_integration(hass, DOMAIN)
-    async_add_entities([Fire2MqttApkUpdate(coordinator, str(integration.version))])
+    async_add_entities([
+        Fire2MqttApkUpdate(
+            coordinator, str(integration.version), resolve_release_repo(entry)
+        )
+    ])
 
 
 class Fire2MqttApkUpdate(Fire2MqttEntity, UpdateEntity):
     _attr_name = "App"
     _attr_supported_features = UpdateEntityFeature.INSTALL
-    _attr_release_url = GITHUB_RELEASES_URL
 
-    def __init__(self, coordinator: Fire2MqttCoordinator, latest_version: str) -> None:
+    def __init__(
+        self,
+        coordinator: Fire2MqttCoordinator,
+        latest_version: str,
+        release_repo: str = DEFAULT_RELEASE_REPO,
+    ) -> None:
         super().__init__(coordinator, "apk_update")
         self._attr_latest_version = latest_version
+        # The release page and the APK download come from the same repo (entry option).
+        self._release_repo = release_repo
+        self._attr_release_url = github_releases_page_url(release_repo)
 
     @property
     def available(self) -> bool:
@@ -68,7 +85,10 @@ class Fire2MqttApkUpdate(Fire2MqttEntity, UpdateEntity):
         # config flow prefills from) so the update can self-heal without user input.
         recovery_config = await self._async_recovery_config()
         try:
-            await async_update_apk(self.hass, host, ADB_PORT, recovery_config=recovery_config)
+            await async_update_apk(
+                self.hass, host, ADB_PORT,
+                recovery_config=recovery_config, release_repo=self._release_repo,
+            )
         except ProvisionError as err:
             raise HomeAssistantError(f"APK update failed ({err.reason}): {err}") from err
 
