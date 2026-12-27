@@ -97,9 +97,13 @@
 
     <!-- Prioridad de ilustración -->
     <string name="card_artwork">Ilustración</string>
-    <string name="artwork_hint">La portada se toma de la primera fuente que la tenga. UP / DOWN reordena.</string>
+    <string name="artwork_hint">La portada se toma de la primera fuente que la tenga. OK sube una fuente un puesto; UP / DOWN navegan.</string>
     <string name="artwork_order_hint">Orden de prioridad para la portada</string>
     <string name="artwork_key_art">Portada de la pista</string>
     <string name="artwork_key_album_art">Portada del álbum</string>
     <string name="artwork_key_display_icon">Icono de la app</string>
+    <string name="artwork_key_art_uri">Portada de la pista (URI)</string>
+    <string name="artwork_key_album_art_uri">Portada del álbum (URI)</string>
+    <string name="artwork_key_display_icon_uri">Icono de la app (URI)</string>
+    <string name="artwork_key_launcher_icon">Icono del launcher</string>
 </resources>

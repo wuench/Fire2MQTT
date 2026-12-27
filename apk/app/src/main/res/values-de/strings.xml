@@ -97,9 +97,13 @@
 
     <!-- Artwork-Priorität -->
     <string name="card_artwork">Artwork</string>
-    <string name="artwork_hint">Cover-Art wird von der ersten Quelle mit Bild genommen. UP / DOWN sortiert neu.</string>
+    <string name="artwork_hint">Cover-Art wird von der ersten Quelle mit Bild genommen. OK verschiebt eine Quelle einen Platz nach oben; UP / DOWN navigieren.</string>
     <string name="artwork_order_hint">Priorität bei der Auswahl von Cover-Art</string>
     <string name="artwork_key_art">Track-Art</string>
     <string name="artwork_key_album_art">Album-Art</string>
     <string name="artwork_key_display_icon">App-Symbol</string>
+    <string name="artwork_key_art_uri">Track-Cover (URI)</string>
+    <string name="artwork_key_album_art_uri">Album-Cover (URI)</string>
+    <string name="artwork_key_display_icon_uri">App-Symbol (URI)</string>
+    <string name="artwork_key_launcher_icon">Launcher-Symbol</string>
 </resources>

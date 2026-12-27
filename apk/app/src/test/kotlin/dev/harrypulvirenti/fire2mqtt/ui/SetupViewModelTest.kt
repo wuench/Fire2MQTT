@@ -575,31 +575,32 @@ class SetupViewModelTest {
 
     // --- artwork priority ---
 
-    @Test fun `artwork order moves persist through the repository`() = runTest(dispatcher) {
+    @Test fun `rotating an artwork source promotes it and persists through the repository`() = runTest(dispatcher) {
         val vm = vm()
         advanceUntilIdle()
 
-        vm.moveArtworkKey(ArtworkKey.ART, 1)
+        vm.rotateArtworkKey(ArtworkKey.ALBUM_ART)
         advanceUntilIdle()
 
-        assertEquals(
-            listOf(ArtworkKey.ALBUM_ART, ArtworkKey.ART, ArtworkKey.DISPLAY_ICON),
-            vm.state.value.artwork.keyOrder,
-        )
+        val expected = listOf(ArtworkKey.ALBUM_ART, ArtworkKey.ART) +
+            ArtworkSettings.DEFAULT_KEY_ORDER.drop(2)
+        assertEquals(expected, vm.state.value.artwork.keyOrder)
         coVerify(exactly = 1) {
-            repository.setArtworkOrder(listOf(ArtworkKey.ALBUM_ART, ArtworkKey.ART, ArtworkKey.DISPLAY_ICON))
+            repository.setArtworkOrder(expected)
         }
     }
 
-    @Test fun `artwork order never moves past the ends`() = runTest(dispatcher) {
+    @Test fun `rotating the first artwork source wraps it to the end`() = runTest(dispatcher) {
         val vm = vm()
         advanceUntilIdle()
 
-        vm.moveArtworkKey(ArtworkKey.ART, -1)          // already first
-        vm.moveArtworkKey(ArtworkKey.DISPLAY_ICON, 1)  // already last
+        vm.rotateArtworkKey(ArtworkKey.ART)
         advanceUntilIdle()
 
-        assertEquals(ArtworkSettings.DEFAULT_KEY_ORDER, vm.state.value.artwork.keyOrder)
-        coVerify(exactly = 0) { repository.setArtworkOrder(any()) }
+        val expected = ArtworkSettings.DEFAULT_KEY_ORDER.drop(1) + ArtworkKey.ART
+        assertEquals(expected, vm.state.value.artwork.keyOrder)
+        coVerify(exactly = 1) {
+            repository.setArtworkOrder(expected)
+        }
     }
 }

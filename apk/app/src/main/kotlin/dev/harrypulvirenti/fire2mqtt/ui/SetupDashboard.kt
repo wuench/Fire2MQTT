@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,7 +68,7 @@ fun SetupDashboard(
     onRecheck: () -> Unit = {},
     onConfirmWithFocusChange: (Boolean) -> Unit = {},
     onConfirmDelayStep: (Int) -> Unit = {},
-    onArtworkMove: (ArtworkKey, Int) -> Unit = { _, _ -> },
+    onArtworkRotate: (ArtworkKey) -> Unit = {},
 ) {
     val c = Fire2MqttTheme.colors
     val hostFocus = remember { FocusRequester() }
@@ -160,15 +161,17 @@ fun SetupDashboard(
                                 color = c.text4,
                                 style = Fire2MqttTheme.type.hint,
                             )
-                            state.artwork.keyOrder.forEachIndexed { index, key ->
-                                ArtworkOrderRow(
-                                    label = stringResource(key.labelRes),
-                                    hint = stringResource(R.string.artwork_order_hint),
-                                    position = index + 1,
-                                    total = state.artwork.keyOrder.size,
-                                    onMoveUp = { onArtworkMove(key, -1) },
-                                    onMoveDown = { onArtworkMove(key, 1) },
-                                )
+                            state.artwork.keyOrder.forEachIndexed { index, artKey ->
+                                // key() so a rotated row — and the focus sitting on it — travels
+                                // with its source instead of staying at the old slot.
+                                key(artKey) {
+                                    ArtworkOrderRow(
+                                        label = stringResource(artKey.labelRes),
+                                        hint = stringResource(R.string.artwork_order_hint),
+                                        position = index + 1,
+                                        onRotate = { onArtworkRotate(artKey) },
+                                    )
+                                }
                             }
                         }
                     }

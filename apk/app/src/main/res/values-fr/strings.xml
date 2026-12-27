@@ -97,9 +97,13 @@
 
     <!-- Priorité de l\'illustration -->
     <string name="card_artwork">Illustration</string>
-    <string name="artwork_hint">La pochette est prise de la première source qui l\'a. UP / DOWN réordonne.</string>
+    <string name="artwork_hint">La pochette est prise de la première source qui l\'a. OK la déplace d\'un rang vers le haut ; UP / DOWN naviguent.</string>
     <string name="artwork_order_hint">Ordre de priorité pour la pochette</string>
     <string name="artwork_key_art">Pochette du titre</string>
     <string name="artwork_key_album_art">Pochette de l\'album</string>
     <string name="artwork_key_display_icon">Icône de l\'app</string>
+    <string name="artwork_key_art_uri">Piste (URI)</string>
+    <string name="artwork_key_album_art_uri">Pochette (URI)</string>
+    <string name="artwork_key_display_icon_uri">Icône de l\'app (URI)</string>
+    <string name="artwork_key_launcher_icon">Icône du launcher</string>
 </resources>
