@@ -10,7 +10,7 @@ ARG GRADLE_VERSION=9.5.1
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       openjdk-21-jdk-headless \
-      python3 python3-venv python3-pip \
+      python3 python3-venv python3-pip python3-dev \
       unzip wget ca-certificates usbutils tmux \
  && apt-get clean && rm -rf /var/lib/apt/lists/*
 
