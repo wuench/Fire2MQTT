@@ -127,4 +127,15 @@ class ForegroundAppWatcherTest {
 
         assertEquals(listOf("com.example.app", "com.amazon.tv.launcher"), events.map { it.packageName })
     }
+
+    @Test
+    fun `current mirrors the last emission for reactive collectors`() = runTest {
+        // MediaSessionWatcher re-resolves artwork on foreground switches via currentPackage.
+        stubAppLabel("com.example.app", "Example App")
+
+        watcherFor("com.example.app").foregroundAppFlow().take(1).toList()
+
+        assertEquals("com.example.app", ForegroundAppWatcher.current)
+        assertEquals("com.example.app", ForegroundAppWatcher.currentPackage.value)
+    }
 }
