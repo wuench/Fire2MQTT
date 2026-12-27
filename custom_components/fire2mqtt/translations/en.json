@@ -89,6 +89,7 @@
       "grant_failed": "WRITE_SECURE_SETTINGS could not be granted on this Fire OS build. You'll need to enable permissions manually.",
       "download_failed": "Could not download the APK from GitHub releases. {detail}",
       "no_apk_asset": "The latest GitHub release has no APK attached.",
+      "invalid_release_repo": "The APK release repository must be a GitHub owner/name slug, e.g. Harrypulvirenti/Fire2MQTT.",
       "username_required": "Enter a username for the custom MQTT user, or clear the password to use Home Assistant's own MQTT login.",
       "password_required": "Enter the password for this MQTT user.",
       "launch_failed": "The app is installed, but the device refused to start it with the broker settings. Update the app and try again."
@@ -119,10 +120,12 @@
         "data": {
           "enabled_apps": "App launcher buttons to create",
           "idle_timeout": "Minutes on the home screen before reporting 'off'",
-          "state_detection_rules_override": "State detection rules override (advanced, JSON)"
+          "state_detection_rules_override": "State detection rules override (advanced, JSON)",
+          "release_repo": "APK release repository (owner/name)"
         },
         "data_description": {
-          "state_detection_rules_override": "Optional JSON object mapping an Android package name to a python-androidtv-style rule list, e.g. {\"com.netflix.ninja\": [{\"playing\": {\"media_session_state\": 3}}, \"idle\"]}. Leave empty to use the built-in rules."
+          "state_detection_rules_override": "Optional JSON object mapping an Android package name to a python-androidtv-style rule list, e.g. {\"com.netflix.ninja\": [{\"playing\": {\"media_session_state\": 3}}, \"idle\"]}. Leave empty to use the built-in rules.",
+          "release_repo": "GitHub repo the update entity and Re-provision download the APK from. Defaults to the upstream Harrypulvirenti/Fire2MQTT releases; set your own fork (e.g. wuench/Fire2MQTT) to install and update from its releases instead. The fork must have a release with an .apk asset."
         }
       },
       "pair_remote": {
@@ -143,6 +146,7 @@
     },
     "error": {
       "invalid_rules_override": "The rules override must be a JSON object mapping package names to rule lists.",
+      "invalid_release_repo": "The APK release repository must be a GitHub owner/name slug, e.g. Harrypulvirenti/Fire2MQTT.",
       "no_ip": "The Fire TV has not reported its IP address yet. Check that the Fire2MQTT app is running and connected.",
       "cannot_connect": "The Fire TV did not answer. Check that it is on. If Home Assistant is on a different network or VLAN than the TV, allow TCP ports 8009 and 8080 from Home Assistant to the TV in your firewall.",
       "remote_error": "The Fire TV gave an unexpected answer. Try again.",

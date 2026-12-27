@@ -524,12 +524,16 @@ def download_env(hass: HomeAssistant):
         yield _use
 
 
-async def _download_and_read(hass: HomeAssistant) -> bytes:
+async def _download_and_read(hass: HomeAssistant, release_repo: str | None = None) -> bytes:
     import os
 
     from custom_components.fire2mqtt.adb_provision import _async_download_apk
 
-    path = await _async_download_apk(hass)
+    path = (
+        await _async_download_apk(hass)
+        if release_repo is None
+        else await _async_download_apk(hass, release_repo)
+    )
     try:
         with open(path, "rb") as fh:
             return fh.read()
@@ -571,6 +575,33 @@ async def test_download_falls_back_to_latest_for_unreleased_version(
 
     assert await _download_and_read(hass) == _APK_BYTES
     assert session.requested[-1].endswith("v0.7.3/app-release.apk")
+
+
+async def test_download_uses_the_configured_release_repo(hass: HomeAssistant, download_env):
+    """A fork points the download at its own repo's releases; upstream is never consulted."""
+    from custom_components.fire2mqtt.const import github_release_api_urls
+
+    fork = "wuench/Fire2MQTT"
+    latest_url, by_tag_url = github_release_api_urls(fork)
+    session = download_env({
+        by_tag_url.format(version=_BETA): _FakeResponse(json_body=_release(f"v{_BETA}")),
+        f"https://example.invalid/v{_BETA}/app-release.apk": _FakeResponse(body=_APK_BYTES),
+        latest_url: _FakeResponse(json_body=_release("v0.7.3")),
+    })
+
+    assert await _download_and_read(hass, fork) == _APK_BYTES
+    assert session.requested[0] == by_tag_url.format(version=_BETA)
+    assert not any("Harrypulvirenti" in url for url in session.requested)
+
+
+async def test_download_rejects_a_repo_that_is_not_a_slug(hass: HomeAssistant, download_env):
+    """A typo fails before any network call, with a reason the UI can map."""
+    from custom_components.fire2mqtt.adb_provision import _async_download_apk
+
+    download_env({})
+    with pytest.raises(ProvisionError) as err:
+        await _async_download_apk(hass, "https://github.com/wuench/Fire2MQTT")
+    assert err.value.reason == "invalid_release_repo"
 
 
 # ── recovery broker config (Re-provision, Update self-heal, Reconfigure) ─────

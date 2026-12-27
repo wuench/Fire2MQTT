@@ -44,14 +44,18 @@ from .const import (
     CONF_FIRE_TV_IP,
     CONF_IDLE_TIMEOUT,
     CONF_STATE_DETECTION_RULES_OVERRIDE,
+    CONF_RELEASE_REPO,
     CONF_TOPIC_PREFIX,
     CONF_REMOTE_TOKEN,
     CONF_USE_TLS,
     DEFAULT_BROKER_PORT,
     DEFAULT_IDLE_TIMEOUT,
+    DEFAULT_RELEASE_REPO,
     DEFAULT_TOPIC_PREFIX,
     DOMAIN,
+    RELEASE_REPO_RE,
     TOPIC_STATUS,
+    resolve_release_repo,
 )
 from .data.apps import CURATED_APPS
 from .network_remote import (
@@ -303,6 +307,7 @@ class Fire2MqttConfigFlow(ConfigFlow, domain=DOMAIN):
                         {**data, CONF_TOPIC_PREFIX: prefix},
                         # Going back to HA's login means going back to HA's broker too.
                         keep_address=not (saved_username and not typed_username),
+                        release_repo=resolve_release_repo(entry),
                     )
                     if prefix != data.get(CONF_TOPIC_PREFIX, DEFAULT_TOPIC_PREFIX):
                         # HA learns the device's IP from what the app publishes under the
@@ -366,7 +371,8 @@ class Fire2MqttConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def _async_reprovision(
-        self, host: str | None, data: dict, keep_address: bool
+        self, host: str | None, data: dict, keep_address: bool,
+        release_repo: str = DEFAULT_RELEASE_REPO,
     ) -> tuple[str, dict[str, str]]:
         """Push ``data``'s settings to the device over ADB and wait for the app to reconnect.
 
@@ -435,6 +441,7 @@ class Fire2MqttConfigFlow(ConfigFlow, domain=DOMAIN):
                     ADB_PORT,
                     on_launch=_on_launch,
                     keep_address=keep_address,
+                    release_repo=release_repo,
                 )
             except ProvisionError as err:
                 return "reconfigure_not_provisioned", {"detail": str(err)}
@@ -739,10 +746,17 @@ class Fire2MqttOptionsFlow(OptionsFlow):
                     rules_override = _validate_rules_override(rules_raw)
                 except (ValueError, json.JSONDecodeError):
                     errors[CONF_STATE_DETECTION_RULES_OVERRIDE] = "invalid_rules_override"
+            # Empty clears the override back to upstream; the slug is validated here so a
+            # bad value never reaches the download path.
+            repo = str(user_input.pop(CONF_RELEASE_REPO, "") or "").strip()
+            if repo and not RELEASE_REPO_RE.match(repo):
+                errors[CONF_RELEASE_REPO] = "invalid_release_repo"
             if not errors:
                 data = dict(user_input)
                 if rules_override:
                     data[CONF_STATE_DETECTION_RULES_OVERRIDE] = rules_override
+                if repo:
+                    data[CONF_RELEASE_REPO] = repo
                 return self.async_create_entry(data=data)
 
         current = self.config_entry.options
@@ -773,6 +787,10 @@ class Fire2MqttOptionsFlow(OptionsFlow):
                     "suggested_value": json.dumps(current_rules) if current_rules else ""
                 },
             ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT, multiline=True)),
+            vol.Optional(
+                CONF_RELEASE_REPO,
+                default=current.get(CONF_RELEASE_REPO, DEFAULT_RELEASE_REPO),
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
         })
 
         return self.async_show_form(step_id="settings", data_schema=schema, errors=errors)

@@ -103,6 +103,7 @@ class ReprovisionButton(Fire2MqttEntity, ButtonEntity):
             async_recovery_broker_config,
             saved_broker_credentials,
         )
+        from .const import resolve_release_repo
 
         config = await async_recovery_broker_config(
             self.hass, self.coordinator.device_id, self.coordinator.topic_prefix,
@@ -114,7 +115,10 @@ class ReprovisionButton(Fire2MqttEntity, ButtonEntity):
                 "integration first so its broker details can be pushed to the Fire TV."
             )
         try:
-            result = await async_provision(self.hass, host, config, ADB_PORT)
+            result = await async_provision(
+                self.hass, host, config, ADB_PORT,
+                release_repo=resolve_release_repo(self.coordinator.config_entry),
+            )
         except ProvisionError as err:
             raise HomeAssistantError(f"Re-provision failed ({err.reason}): {err}") from err
         installed = "Installed the app" if result.installed else "App already installed"

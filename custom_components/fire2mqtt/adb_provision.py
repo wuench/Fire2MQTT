@@ -33,6 +33,7 @@ from .const import (
     ADB_PORT,
     CONF_BROKER_PASSWORD,
     CONF_BROKER_USERNAME,
+    DEFAULT_RELEASE_REPO,
     DOMAIN,
     EXTRA_BROKER_HOST,
     EXTRA_BROKER_PASSWORD,
@@ -44,8 +45,8 @@ from .const import (
     FIRE2MQTT_LAUNCH_COMPONENT,
     FIRE2MQTT_PACKAGE,
     FIRE2MQTT_PROVISION_COMPONENT,
-    GITHUB_LATEST_RELEASE_URL,
-    GITHUB_RELEASE_BY_TAG_URL,
+    RELEASE_REPO_RE,
+    github_release_api_urls,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -288,7 +289,8 @@ async def _async_connect_device(hass: HomeAssistant, host: str, port: int):
 
 
 async def _async_install_latest_apk(
-    hass: HomeAssistant, device, *, fresh: bool = False
+    hass: HomeAssistant, device, *, fresh: bool = False,
+    release_repo: str = DEFAULT_RELEASE_REPO,
 ) -> None:
     """Download the latest signed APK and install it onto an open device.
 
@@ -306,7 +308,7 @@ async def _async_install_latest_apk(
     # Slow ops (push + pm install/uninstall) get the long per-read timeout; connect/probe reads
     # elsewhere keep the short 9s default so an unreachable device still fails fast.
     slow = {"transport_timeout_s": _INSTALL_TIMEOUT_S, "read_timeout_s": _INSTALL_TIMEOUT_S}
-    apk = await _async_download_apk(hass)
+    apk = await _async_download_apk(hass, release_repo)
     try:
         await device.push(apk, _REMOTE_APK_PATH, **slow)
         if fresh:
@@ -333,6 +335,7 @@ async def async_update_apk(
     host: str,
     port: int = ADB_PORT,
     recovery_config: "BrokerConfig | None" = None,
+    release_repo: str = DEFAULT_RELEASE_REPO,
 ) -> None:
     """Reinstall the latest APK over ADB and relaunch it.
 
@@ -346,7 +349,7 @@ async def async_update_apk(
     device = await _async_connect_device(hass, host, port)
     try:
         try:
-            await _async_install_latest_apk(hass, device)
+            await _async_install_latest_apk(hass, device, release_repo=release_repo)
             # The in-place reinstall leaves the notification listener enabled-but-unbound; rebind
             # it before relaunching so the app's MediaSessionWatcher re-registers on start.
             await _async_bind_notification_listener(device)
@@ -360,7 +363,7 @@ async def async_update_apk(
             _LOGGER.warning(
                 "Fire2MQTT: APK signing key changed; reinstalling fresh and re-provisioning"
             )
-            await _async_install_latest_apk(hass, device, fresh=True)
+            await _async_install_latest_apk(hass, device, fresh=True, release_repo=release_repo)
             await device.shell(f"pm grant {FIRE2MQTT_PACKAGE} {_WRITE_SECURE_SETTINGS}")
             await _async_bind_notification_listener(device)
             await _async_grant_usage_access(device)
@@ -376,6 +379,7 @@ async def async_provision(
     port: int = ADB_PORT,
     on_launch: Callable[[], None] | None = None,
     keep_address: bool = False,
+    release_repo: str = DEFAULT_RELEASE_REPO,
 ) -> ProvisionResult:
     """Install + grant + launch (with broker config) over ADB. Raises :class:`ProvisionError`.
 
@@ -391,7 +395,7 @@ async def async_provision(
         if await _async_is_installed(device):
             result.notes.append("APK already installed")
         else:
-            await _async_install_latest_apk(hass, device)
+            await _async_install_latest_apk(hass, device, release_repo=release_repo)
             result.installed = True
 
         # The one unavoidable grant. The app does the rest on launch.
@@ -508,23 +512,32 @@ async def _async_fetch_release(session, url: str) -> dict | None:
         raise ProvisionError("download_failed", str(err)) from err
 
 
-async def _async_download_apk(hass: HomeAssistant) -> str:
+async def _async_download_apk(
+    hass: HomeAssistant, release_repo: str = DEFAULT_RELEASE_REPO
+) -> str:
     """Download the .apk of the release matching this integration's version, return its path.
 
     Not ``/releases/latest``: that skips pre-releases, so a beta integration would push the last
     stable APK, which Android refuses as a downgrade over a beta APK.
+
+    ``release_repo`` is the GitHub ``owner/name`` the release is looked up in — upstream by
+    default, the entry's configured repo when a fork serves its own builds.
     """
+    if not RELEASE_REPO_RE.match(release_repo):
+        raise ProvisionError(
+            "invalid_release_repo", f"not a GitHub owner/name slug: {release_repo!r}"
+        )
+    latest_url, by_tag_url = github_release_api_urls(release_repo)
     version = (await async_get_integration(hass, DOMAIN)).version
     session = async_get_clientsession(hass)
-    release = await _async_fetch_release(
-        session, GITHUB_RELEASE_BY_TAG_URL.format(version=version)
-    )
+    release = await _async_fetch_release(session, by_tag_url.format(version=version))
     if release is None:
         # An unreleased version (e.g. a dev checkout): the latest stable APK is the best match.
         _LOGGER.warning(
-            "Fire2MQTT: no release tagged v%s; installing the latest release instead", version
+            "Fire2MQTT: no release tagged v%s in %s; installing the latest release instead",
+            version, release_repo,
         )
-        release = await _async_fetch_release(session, GITHUB_LATEST_RELEASE_URL)
+        release = await _async_fetch_release(session, latest_url)
         if release is None:
             raise ProvisionError("download_failed", "release lookup HTTP 404")
 

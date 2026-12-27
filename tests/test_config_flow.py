@@ -25,10 +25,12 @@ from custom_components.fire2mqtt.const import (
     CONF_ENABLED_APPS,
     CONF_FIRE_TV_IP,
     CONF_IDLE_TIMEOUT,
+    CONF_RELEASE_REPO,
     CONF_REMOTE_TOKEN,
     CONF_TOPIC_PREFIX,
     CONF_USE_TLS,
     DEFAULT_IDLE_TIMEOUT,
+    DEFAULT_RELEASE_REPO,
     DEFAULT_TOPIC_PREFIX,
     DOMAIN,
 )
@@ -736,6 +738,7 @@ class _Device:
         self.provision_error = provision_error
         self.callbacks: dict[str, list] = {}
         self.configs: list = []
+        self.repos: list = []
         self.unsubscribed = 0
 
     @staticmethod
@@ -758,7 +761,8 @@ class _Device:
         for cb in self.callbacks.get(topic, []):
             cb(self._msg(topic, payload, retain=False))
 
-    async def provision(self, hass, host, config, port, on_launch=None, keep_address=False):
+    async def provision(self, hass, host, config, port, on_launch=None, keep_address=False,
+                        release_repo=None):
         from custom_components.fire2mqtt.adb_provision import ProvisionResult, _build_launch_cmd
 
         if self.provision_error is not None:
@@ -768,6 +772,7 @@ class _Device:
         if on_launch is not None:
             on_launch()
         self.configs.append((host, config))
+        self.repos.append(release_repo)
         self.keep_address = keep_address
         # What an installed app would be sent.
         self.launch = _build_launch_cmd("app", config, with_address=not keep_address)
@@ -1336,3 +1341,88 @@ async def test_options_flow_empty_rules_override_omitted(hass: HomeAssistant, co
     )
     assert result["type"] == "create_entry"
     assert CONF_STATE_DETECTION_RULES_OVERRIDE not in result["data"]
+
+
+# ── options: APK release repository ──────────────────────────────────────────
+
+async def test_options_flow_accepts_release_repo(hass: HomeAssistant, config_entry_with_options):
+    result = await hass.config_entries.options.async_init(
+        config_entry_with_options.entry_id
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={"next_step_id": "settings"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={
+            CONF_ENABLED_APPS: ["netflix"],
+            CONF_IDLE_TIMEOUT: 10,
+            CONF_RELEASE_REPO: "wuench/Fire2MQTT",
+        },
+    )
+    assert result["type"] == "create_entry"
+    assert result["data"][CONF_RELEASE_REPO] == "wuench/Fire2MQTT"
+
+
+async def test_options_flow_rejects_bad_release_repo(hass: HomeAssistant, config_entry_with_options):
+    result = await hass.config_entries.options.async_init(
+        config_entry_with_options.entry_id
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={"next_step_id": "settings"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={
+            CONF_ENABLED_APPS: ["netflix"],
+            CONF_IDLE_TIMEOUT: 10,
+            CONF_RELEASE_REPO: "https://github.com/wuench/Fire2MQTT",
+        },
+    )
+    assert result["type"] == "form"
+    assert result["errors"].get(CONF_RELEASE_REPO) == "invalid_release_repo"
+
+
+async def test_options_flow_empty_release_repo_omitted(hass: HomeAssistant, config_entry_with_options):
+    """Clearing the field drops the override; the download falls back to upstream."""
+    result = await hass.config_entries.options.async_init(
+        config_entry_with_options.entry_id
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={"next_step_id": "settings"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={
+            CONF_ENABLED_APPS: ["netflix"],
+            CONF_IDLE_TIMEOUT: 10,
+            CONF_RELEASE_REPO: "",
+        },
+    )
+    assert result["type"] == "create_entry"
+    assert CONF_RELEASE_REPO not in result["data"]
+
+
+async def test_settings_form_defaults_release_repo_to_upstream(
+    hass: HomeAssistant, config_entry_with_options
+):
+    result = await hass.config_entries.options.async_init(
+        config_entry_with_options.entry_id
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={"next_step_id": "settings"}
+    )
+    assert _schema_defaults(result)[CONF_RELEASE_REPO] == DEFAULT_RELEASE_REPO
+
+
+async def test_reconfigure_reprovisions_from_the_configured_release_repo(
+    hass: HomeAssistant
+):
+    """The entry's release-repo option governs the re-provision download too."""
+    _add_mqtt_entry(hass, broker="192.168.1.50", port=1883)
+    entry = _reconfigure_entry(hass)
+    entry.options = {CONF_RELEASE_REPO: "wuench/Fire2MQTT"}
+    device = _Device()
+    result = await _reconfigure(hass, entry, {CONF_TOPIC_PREFIX: DEFAULT_TOPIC_PREFIX}, device)
+    assert result["reason"] == "reconfigure_successful"
+    assert device.repos == ["wuench/Fire2MQTT"]
