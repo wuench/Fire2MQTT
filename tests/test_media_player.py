@@ -82,7 +82,7 @@ async def test_media_image_serves_artwork(hass: HomeAssistant, online, mock_mqtt
     await hass.async_block_till_done()
     await _settle(hass)
 
-    platform = async_get_platforms(hass, "fire2mqtt")[0]
+    platform = next(p for p in async_get_platforms(hass, "fire2mqtt") if p.domain == "media_player")
     entity = platform.entities[ENTITY_ID]
     data, mime = await entity.async_get_media_image()
     assert data == img
@@ -95,7 +95,7 @@ async def test_media_image_none_without_artwork(hass: HomeAssistant, online):
     await hass.async_block_till_done()
     await _settle(hass)
 
-    platform = async_get_platforms(hass, "fire2mqtt")[0]
+    platform = next(p for p in async_get_platforms(hass, "fire2mqtt") if p.domain == "media_player")
     entity = platform.entities[ENTITY_ID]
     data, mime = await entity.async_get_media_image()
     assert data is None
