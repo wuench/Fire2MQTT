@@ -5,7 +5,9 @@ import android.media.session.MediaController
 import android.media.session.PlaybackState
 import io.mockk.every
 import io.mockk.mockk
+import dev.harrypulvirenti.fire2mqtt.data.ArtworkKey
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -110,5 +112,43 @@ class MediaSessionWatcherTest {
             ),
             descriptionSubtitle = "Album",
         ))
+    }
+
+    @Test fun `artwork bitmap walks the key order and stops at the first hit`() {
+        val order = listOf(ArtworkKey.ART, ArtworkKey.ALBUM_ART, ArtworkKey.DISPLAY_ICON)
+        val queried = mutableListOf<String>()
+        assertNull(
+            MediaSessionWatcher.artworkBitmap(order) { key ->
+                queried += key
+                null
+            },
+        )
+        assertEquals(order.map { it.metadataKey }, queried)
+    }
+
+    @Test fun `artwork bitmap skips a throwing key and keeps walking`() {
+        val order = listOf(ArtworkKey.ART, ArtworkKey.ALBUM_ART)
+        val queried = mutableListOf<String>()
+        assertNull(
+            MediaSessionWatcher.artworkBitmap(order) { key ->
+                queried += key
+                if (key == ArtworkKey.ART.metadataKey) throw IllegalStateException("provider hiccup")
+                null
+            },
+        )
+        assertEquals(order.map { it.metadataKey }, queried)
+    }
+
+    @Test fun `artwork emission guard skips identical hashes and the first empty result`() {
+        // First emission is empty: skipped so retained art survives an app restart.
+        assertFalse(MediaSessionWatcher.artworkEmissionChanged("", null, false))
+        // Once something was emitted, a clear is published.
+        assertTrue(MediaSessionWatcher.artworkEmissionChanged("", "ab12", true))
+        // Identical hash: never republished.
+        assertFalse(MediaSessionWatcher.artworkEmissionChanged("ab12", "ab12", true))
+        // New art: published.
+        assertTrue(MediaSessionWatcher.artworkEmissionChanged("cd34", "ab12", true))
+        // First real artwork: published even though nothing was emitted yet.
+        assertTrue(MediaSessionWatcher.artworkEmissionChanged("cd34", null, false))
     }
 }

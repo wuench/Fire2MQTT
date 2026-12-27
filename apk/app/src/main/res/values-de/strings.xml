@@ -94,4 +94,12 @@
     <string name="detect_confirm_focus_hint">Für langsame Geräte · SELECT zum Umschalten</string>
     <string name="detect_confirm_delay">Bestätigungsverzögerung</string>
     <string name="detect_stepper_hint">LINKS / RECHTS zum Ändern</string>
+
+    <!-- Artwork-Priorität -->
+    <string name="card_artwork">Artwork</string>
+    <string name="artwork_hint">Cover-Art wird von der ersten Quelle mit Bild genommen. UP / DOWN sortiert neu.</string>
+    <string name="artwork_order_hint">Priorität bei der Auswahl von Cover-Art</string>
+    <string name="artwork_key_art">Track-Art</string>
+    <string name="artwork_key_album_art">Album-Art</string>
+    <string name="artwork_key_display_icon">App-Symbol</string>
 </resources>

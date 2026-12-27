@@ -70,7 +70,7 @@ async def _pair(
         await mock_mqtt_subscribe.deliver(
             TOPIC_DEVICE,
             json.dumps(
-                {"model": "Fire TV Stick 4K", "fire_os": "7.6.9.0", "ip": ip, "schema_version": 2}
+                {"model": "Fire TV Stick 4K", "fire_os": "7.6.9.0", "ip": ip, "schema_version": 3}
             ),
         )
     await hass.async_block_till_done()

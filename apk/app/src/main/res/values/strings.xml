@@ -100,4 +100,12 @@
     <string name="detect_confirm_delay">Confirm delay</string>
     <string name="detect_stepper_hint">LEFT / RIGHT to change</string>
     <string name="detect_value_ms" translatable="false">%1$d ms</string>
+
+    <!-- Artwork priority -->
+    <string name="card_artwork">Artwork</string>
+    <string name="artwork_hint">Cover art is taken from the first source that has it. UP / DOWN reorders.</string>
+    <string name="artwork_order_hint">Fallback order for cover art</string>
+    <string name="artwork_key_art">Track art</string>
+    <string name="artwork_key_album_art">Album art</string>
+    <string name="artwork_key_display_icon">App icon</string>
 </resources>

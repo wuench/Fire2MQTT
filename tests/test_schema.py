@@ -9,13 +9,14 @@ import pytest
 
 from custom_components.fire2mqtt.schema import (
     AppPayload,
+    ArtworkPayload,
     DevicePayload,
     InstalledAppsPayload,
     PlaybackPayload,
     ScreenPayload,
     VolumePayload,
 )
-from custom_components.fire2mqtt.const import SCHEMA_VERSION
+from custom_components.fire2mqtt.const import MAX_ARTWORK_B64_LENGTH, SCHEMA_VERSION
 from custom_components.fire2mqtt.coordinator import Fire2MqttCoordinator
 from custom_components.fire2mqtt.state_detection import evaluate
 from custom_components.fire2mqtt.data.rules import CURATED_RULES
@@ -240,6 +241,41 @@ class TestVolumePayload:
 
 
 # ---------------------------------------------------------------------------
+# ArtworkPayload
+# ---------------------------------------------------------------------------
+
+class TestArtworkPayload:
+    def test_full_payload_round_trip(self):
+        result = ArtworkPayload.from_raw(
+            {
+                "mime": "image/jpeg",
+                "data_b64": "/9j/4AAQ",
+                "hash": "ab12cd34ef567890",
+                "ts": 1747000000000,
+            }
+        )
+        assert result["mime"] == "image/jpeg"
+        assert result["data_b64"] == "/9j/4AAQ"
+        assert result["hash"] == "ab12cd34ef567890"
+        assert result["ts"] == 1747000000000
+
+    def test_missing_fields_use_defaults(self):
+        result = ArtworkPayload.from_raw({})
+        assert result["mime"] == "image/jpeg"
+        assert result["data_b64"] == ""
+        assert result["hash"] == ""
+        assert result["ts"] == 0
+
+    def test_oversized_data_b64_dropped(self):
+        result = ArtworkPayload.from_raw({"data_b64": "x" * (MAX_ARTWORK_B64_LENGTH + 1)})
+        assert result["data_b64"] == ""
+
+    def test_non_string_data_b64_dropped(self):
+        result = ArtworkPayload.from_raw({"data_b64": 12345})
+        assert result["data_b64"] == ""
+
+
+# ---------------------------------------------------------------------------
 # DevicePayload
 # ---------------------------------------------------------------------------
 
@@ -248,7 +284,7 @@ class TestDevicePayload:
         result = DevicePayload.from_raw(mqtt_payloads["device_info"])
         assert result["model"] == "Fire TV Stick 4K"
         assert result["fire_os"] == "8.2.2.1"
-        assert result["schema_version"] == 2
+        assert result["schema_version"] == 3
         assert result["app_version"] == "0.2.0-beta5"
         assert result["app_version_code"] == 2
 

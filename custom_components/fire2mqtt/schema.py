@@ -19,7 +19,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
-from .const import MAX_PAYLOAD_STR_LENGTH, SCHEMA_VERSION
+from .const import MAX_ARTWORK_B64_LENGTH, MAX_PAYLOAD_STR_LENGTH, SCHEMA_VERSION
 
 # ---------------------------------------------------------------------------
 # Coercion helpers
@@ -267,6 +267,47 @@ class VolumePayload:
             "level": _coerce_int(raw.get("level"), "level", 0, logger) or 0,
             "max": _coerce_int(raw.get("max"), "max", 0, logger) or 0,
             "mute": _coerce_bool(raw.get("mute"), "mute", False, logger),
+            "ts": _coerce_int(raw.get("ts"), "ts", 0, logger) or 0,
+        }
+
+
+@dataclass(frozen=True)
+class ArtworkPayload:
+    """Models the ``state/artwork`` MQTT topic payload."""
+
+    mime: str = "image/jpeg"
+    data_b64: str = ""
+    hash: str = ""
+    ts: int = 0
+
+    @classmethod
+    def from_raw(
+        cls,
+        raw: dict,
+        *,
+        logger: logging.Logger | None = None,
+    ) -> dict:
+        """Validate/coerce *raw* and return a plain normalised dict.
+
+        ``data_b64`` bypasses the 255-char state cap: it is capped at
+        MAX_ARTWORK_B64_LENGTH instead and never stored as entity state.
+        """
+        data_b64 = raw.get("data_b64")
+        if data_b64 is not None and not isinstance(data_b64, str):
+            if logger:
+                logger.warning("field 'data_b64' is not a string; using default")
+            data_b64 = ""
+        if isinstance(data_b64, str) and len(data_b64) > MAX_ARTWORK_B64_LENGTH:
+            if logger:
+                logger.warning(
+                    "field 'data_b64' exceeds %d chars; using default",
+                    MAX_ARTWORK_B64_LENGTH,
+                )
+            data_b64 = ""
+        return {
+            "mime": _coerce_str(raw.get("mime"), "mime", "image/jpeg", logger) or "image/jpeg",
+            "data_b64": data_b64 or "",
+            "hash": _coerce_str(raw.get("hash"), "hash", "", logger) or "",
             "ts": _coerce_int(raw.get("ts"), "ts", 0, logger) or 0,
         }
 

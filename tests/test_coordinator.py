@@ -15,6 +15,7 @@ from custom_components.fire2mqtt.const import (
     TOPIC_CMD_VOLUME,
     TOPIC_STATE_APP,
     TOPIC_STATE_APPS,
+    TOPIC_STATE_ARTWORK,
     TOPIC_STATE_DEVICE,
     TOPIC_STATE_PLAYBACK,
     TOPIC_STATE_SCREEN,
@@ -76,6 +77,13 @@ def test_playback_callback_updates_data(coordinator):
     coordinator._on_playback(make_msg(payload))
     assert coordinator.data.playback["media_session_state"] == 3
     assert coordinator.data.playback["title"] == "Test Show"
+
+
+def test_artwork_callback_updates_data(coordinator):
+    payload = {"mime": "image/jpeg", "data_b64": "/9j/4AAQ", "hash": "ab12cd34ef567890", "ts": 1}
+    coordinator._on_artwork(make_msg(payload))
+    assert coordinator.data.artwork["data_b64"] == "/9j/4AAQ"
+    assert coordinator.data.artwork["hash"] == "ab12cd34ef567890"
 
 
 def test_app_callback_updates_data(coordinator):
@@ -189,14 +197,14 @@ async def test_async_setup_subscribes_all_topics(hass, coordinator):
 
     expected = {
         TOPIC_STATUS, TOPIC_STATE_PLAYBACK, TOPIC_STATE_APP, TOPIC_STATE_APPS,
-        TOPIC_STATE_SCREEN, TOPIC_STATE_VOLUME, TOPIC_STATE_DEVICE,
+        TOPIC_STATE_ARTWORK, TOPIC_STATE_SCREEN, TOPIC_STATE_VOLUME, TOPIC_STATE_DEVICE,
     }
     actual = {t.format(prefix="fire2mqtt", device_id="test_device") for t in expected}
     assert set(subscribed_topics) == actual
 
 
 async def test_async_teardown_calls_all_unsubs(hass, coordinator):
-    unsubs = [MagicMock() for _ in range(7)]
+    unsubs = [MagicMock() for _ in range(8)]
     call_iter = iter(unsubs)
 
     async def _subscribe(h, topic, cb):

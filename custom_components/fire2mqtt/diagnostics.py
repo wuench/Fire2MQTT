@@ -26,6 +26,7 @@ async def async_get_config_entry_diagnostics(
         "state": {
             "online": coordinator.data.online,
             "playback": coordinator.data.playback,
+            "artwork": async_redact_data(coordinator.data.artwork, {"data_b64"}),
             "app": coordinator.data.app,
             "screen": coordinator.data.screen,
             "volume": coordinator.data.volume,

@@ -1,6 +1,7 @@
 """Integration tests for the Fire2MQTT media_player entity."""
 from __future__ import annotations
 
+import base64
 import json
 from datetime import timedelta
 
@@ -15,12 +16,14 @@ from homeassistant.components.media_player import (
     MediaPlayerEntityFeature,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import async_get_platforms
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from tests.conftest import (
     TOPIC_APP,
     TOPIC_APPS,
+    TOPIC_ARTWORK,
     TOPIC_CMD_LAUNCH,
     TOPIC_CMD_MEDIA,
     TOPIC_CMD_POWER,
@@ -67,6 +70,37 @@ async def test_state_playing(hass: HomeAssistant, online, mock_mqtt_subscribe):
     await hass.async_block_till_done()
     await _settle(hass)
     assert hass.states.get(ENTITY_ID).state == "playing"
+
+
+async def test_media_image_serves_artwork(hass: HomeAssistant, online, mock_mqtt_subscribe):
+    """async_get_media_image decodes the APK's base64 artwork for the entity picture."""
+    img = b"\xff\xd8\xff\xd9"  # smallest possible JPEG-ish blob
+    await mock_mqtt_subscribe.deliver(
+        TOPIC_ARTWORK,
+        json.dumps({"mime": "image/jpeg", "data_b64": base64.b64encode(img).decode(), "hash": "abcd1234ef567890"}),
+    )
+    await hass.async_block_till_done()
+    await _settle(hass)
+
+    platform = async_get_platforms(hass, "fire2mqtt")[0]
+    entity = platform.entities[ENTITY_ID]
+    data, mime = await entity.async_get_media_image()
+    assert data == img
+    assert mime == "image/jpeg"
+    assert entity.media_image_hash == "abcd1234ef567890"
+
+
+async def test_media_image_none_without_artwork(hass: HomeAssistant, online):
+    """No artwork published yet: the picture stays empty, no crash."""
+    await hass.async_block_till_done()
+    await _settle(hass)
+
+    platform = async_get_platforms(hass, "fire2mqtt")[0]
+    entity = platform.entities[ENTITY_ID]
+    data, mime = await entity.async_get_media_image()
+    assert data is None
+    assert mime is None
+    assert entity.media_image_hash is None
 
 
 async def test_state_paused(hass: HomeAssistant, online, mock_mqtt_subscribe):

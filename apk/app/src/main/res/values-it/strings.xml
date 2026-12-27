@@ -94,4 +94,12 @@
     <string name="detect_confirm_focus_hint">Per dispositivi lenti · Premi SELECT per cambiare</string>
     <string name="detect_confirm_delay">Ritardo di conferma</string>
     <string name="detect_stepper_hint">SINISTRA / DESTRA per cambiare</string>
+
+    <!-- Priorità della grafica -->
+    <string name="card_artwork">Grafica</string>
+    <string name="artwork_hint">La copertina viene presa dalla prima fonte che l\'ha. UP / DOWN riordina.</string>
+    <string name="artwork_order_hint">Ordine di priorità per la copertina</string>
+    <string name="artwork_key_art">Copertina del brano</string>
+    <string name="artwork_key_album_art">Copertina dell\'album</string>
+    <string name="artwork_key_display_icon">Icona dell\'app</string>
 </resources>

@@ -5,6 +5,7 @@ This document is the canonical contract between the Fire TV APK and the Home Ass
 
 `schema_version` 2 added the retained `state/apps` topic (installed-app inventory). It is
 additive — an older integration ignores it — but the version bump nudges users to update both halves.
+`schema_version` 3 adds the retained `state/artwork` topic (downscaled track artwork), also additive.
 
 ## Topic structure
 
@@ -38,7 +39,7 @@ Published once on connect. Contains static device metadata.
   "fire_os": "8.2.2.1",
   "ip": "192.168.1.50",
   "mac": "a4:c3:f0:xx:xx:xx",
-  "schema_version": 2,
+  "schema_version": 3,
   "app_version": "0.2.0-beta5",
   "app_version_code": 2
 }
@@ -123,6 +124,24 @@ restart re-publishes after an install/uninstall.
 |-------|------|-------------|
 | `packages` | string[] | Package names of every launchable (`LAUNCHER` or `LEANBACK_LAUNCHER`) app, excluding Fire2MQTT itself |
 | `ts` | int | Unix epoch milliseconds when the APK emitted this payload |
+
+---
+
+### `fire2mqtt/<device_id>/state/artwork`
+Published whenever the current track's artwork changes (since `schema_version` 3). The APK walks
+the user-configurable fallback order (track art → album art → app icon by default), downscales to
+512 px JPEG and base64-encodes the result. The integration serves it as the media player's entity
+picture. Retained; identical hashes are never republished, and the first empty result is skipped
+so a service restart does not clobber good art.
+
+```json
+{
+  "mime": "image/jpeg",
+  "data_b64": "/9j/4AAQSkZJRgABAQ...",
+  "hash": "ab12cd34ef567890",
+  "ts": 1747000000000
+}
+```
 
 ---
 
