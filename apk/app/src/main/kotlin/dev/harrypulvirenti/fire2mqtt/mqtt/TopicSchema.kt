@@ -10,6 +10,7 @@ object TopicSchema {
     fun stateApp(prefix: String, deviceId: String) = "$prefix/$deviceId/state/app"
     fun stateApps(prefix: String, deviceId: String) = "$prefix/$deviceId/state/apps"
     fun stateArtwork(prefix: String, deviceId: String) = "$prefix/$deviceId/state/artwork"
+    fun stateMetadataDebug(prefix: String, deviceId: String) = "$prefix/$deviceId/state/metadata_debug"
     fun stateScreen(prefix: String, deviceId: String) = "$prefix/$deviceId/state/screen"
     fun stateVolume(prefix: String, deviceId: String) = "$prefix/$deviceId/state/volume"
 

@@ -145,6 +145,38 @@ so a service restart does not clobber good art.
 
 ---
 
+### `fire2mqtt/<device_id>/state/metadata_debug`
+Diagnostic dump (since 0.11.0) of everything the primary media session's metadata carries about
+artwork, published whenever that content changes. The integration does **not** subscribe to it —
+it exists so a human can watch what a session exposes (Developer Tools → MQTT → Listen to topic)
+when an app shows no artwork. `bitmaps` gives the dimensions of whichever of the three bitmap
+keys are present (not the bytes — that would bloat the topic); `uris` gives the string value of
+whichever URI keys are present; `keys` is the session's full `keySet()`, so an app that carries
+neither kind of artwork is visible at a glance. Retained; identical content is never republished.
+Additive — no `schema_version` bump, since no integration consumes it.
+
+```json
+{
+  "session": "org.smarttube.stable",
+  "keys": [
+    "android.media.metadata.ARTIST",
+    "android.media.metadata.DISPLAY_SUBTITLE",
+    "android.media.metadata.DISPLAY_TITLE",
+    "android.media.metadata.DURATION",
+    "android.media.metadata.TITLE"
+  ],
+  "bitmaps": {
+    "DISPLAY_ICON": "512x512"
+  },
+  "uris": {
+    "ART_URI": "https://i.example.com/thumb.jpg"
+  },
+  "ts": 1747000000000
+}
+```
+
+---
+
 ### `fire2mqtt/<device_id>/state/screen`
 Published on `ACTION_SCREEN_ON` / `ACTION_SCREEN_OFF` / `ACTION_DREAMING_STARTED` / `ACTION_DREAMING_STOPPED` system broadcasts.
 

@@ -13,6 +13,7 @@ import co.touchlab.kermit.Logger
 import dev.harrypulvirenti.fire2mqtt.data.ArtworkKey
 import dev.harrypulvirenti.fire2mqtt.data.ArtworkSettings
 import dev.harrypulvirenti.fire2mqtt.mqtt.ArtworkPayload
+import dev.harrypulvirenti.fire2mqtt.mqtt.MetadataDebugPayload
 import dev.harrypulvirenti.fire2mqtt.mqtt.PlaybackPayload
 import dev.harrypulvirenti.fire2mqtt.system.SecureSettingsManager
 import kotlinx.coroutines.Dispatchers
@@ -46,10 +47,11 @@ private const val MAX_ARTWORK_PX = 512
 private const val ARTWORK_JPEG_QUALITY = 75
 private const val ARTWORK_HASH_CHARS = 16
 
-/** One emission from [MediaSessionWatcher.mediaEvents]: playback state, or artwork. */
+/** One emission from [MediaSessionWatcher.mediaEvents]: playback state, artwork, or a metadata-debug dump. */
 sealed interface MediaEvent {
     data class Playback(val payload: PlaybackPayload) : MediaEvent
     data class Artwork(val payload: ArtworkPayload) : MediaEvent
+    data class MetadataDebug(val payload: MetadataDebugPayload) : MediaEvent
 }
 
 class MediaSessionWatcher(
@@ -68,6 +70,7 @@ class MediaSessionWatcher(
         var artworkOrder = ArtworkSettings.DEFAULT_KEY_ORDER
         var lastArtworkHash: String? = null
         var artworkEmitted = false
+        var lastMetadataDebugSig: String? = null
 
         // Resolves artwork from the primary session's metadata in the user's key order.
         // The emission guard skips the first empty result (don't clobber retained art
@@ -81,6 +84,29 @@ class MediaSessionWatcher(
             trySend(MediaEvent.Artwork(payload))
         }
 
+        // Diagnostic: dump what the primary session's metadata says about artwork — the
+        // three bitmap keys as dimensions, the three URI keys as strings, plus the full
+        // keySet() — onto its own topic so a subscriber can see exactly what an app
+        // exposes. Identical content is never republished.
+        fun emitMetadataDebug() {
+            val primary = selectPrimary(controllers)
+            val metadata = primary?.metadata ?: return
+            val payload = runCatching { readMetadataDebug(metadata, primary.packageName.orEmpty()) }
+                .getOrElse {
+                    logger.w(it) { "Metadata debug extraction failed: ${it.message}" }
+                    return
+                }
+            val sig = buildString {
+                append(payload.session).append('|')
+                append(payload.keys.joinToString(",")).append('|')
+                append(payload.bitmaps).append('|')
+                append(payload.uris)
+            }
+            if (sig == lastMetadataDebugSig) return
+            lastMetadataDebugSig = sig
+            trySend(MediaEvent.MetadataDebug(payload))
+        }
+
         // Fire TV usually has several active sessions at once (the streaming app plus
         // Alexa/Vizzini media players). They all share one state/playback topic, so we must
         // publish only the *primary* one — otherwise a background session at STATE_NONE
@@ -88,6 +114,7 @@ class MediaSessionWatcher(
         fun emitPrimary() {
             trySend(MediaEvent.Playback(buildPayload(selectPrimary(controllers))))
             emitArtwork()
+            emitMetadataDebug()
         }
 
         fun detachAll() {
@@ -257,6 +284,20 @@ class MediaSessionWatcher(
         }
     }
 
+    /** Live-side reads for the metadata-debug dump: bitmap keys become "WxH"
+     *  dimensions (the bytes would bloat the topic), URI keys become their
+     *  string value. The shaping itself is [metadataDebugPayload], pure for tests. */
+    private fun readMetadataDebug(metadata: MediaMetadata, session: String): MetadataDebugPayload =
+        metadataDebugPayload(
+            keys = metadata.keySet() ?: emptySet(),
+            bitmapDim = { key ->
+                val bmp = runCatching { metadata.getBitmap(key) }.getOrNull()
+                bmp?.takeIf { !it.isRecycled }?.let { "${it.width}x${it.height}" }
+            },
+            uri = { key -> runCatching { metadata.getString(key) }.getOrNull() },
+            session = session,
+        )
+
     companion object {
         /**
          * Title from session metadata. Video apps often fill only the DISPLAY_* description keys
@@ -310,6 +351,50 @@ class MediaSessionWatcher(
                 if (bitmap != null && !bitmap.isRecycled) return bitmap
             }
             return null
+        }
+
+        /** One probed field of the metadata-debug dump: wire name + MediaMetadata key. */
+        internal data class MetadataDebugField(val wireName: String, val key: String, val bitmap: Boolean)
+
+        /** The six artwork-relevant MediaMetadata keys in probe order: the three bitmap
+         *  keys, then their three URI-string companions (METADATA_KEY_*_URI hold "a Uri
+         *  formatted String", read with getString). */
+        internal val METADATA_DEBUG_FIELDS = listOf(
+            MetadataDebugField("ART", MediaMetadata.METADATA_KEY_ART, true),
+            MetadataDebugField("ALBUM_ART", MediaMetadata.METADATA_KEY_ALBUM_ART, true),
+            MetadataDebugField("DISPLAY_ICON", MediaMetadata.METADATA_KEY_DISPLAY_ICON, true),
+            MetadataDebugField("ART_URI", MediaMetadata.METADATA_KEY_ART_URI, false),
+            MetadataDebugField("ALBUM_ART_URI", MediaMetadata.METADATA_KEY_ALBUM_ART_URI, false),
+            MetadataDebugField("DISPLAY_ICON_URI", MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI, false),
+        )
+
+        /**
+         * Shapes the metadata-debug dump. Pure for testing: [keys] is the metadata's keySet(),
+         * [bitmapDim] maps a metadata key to its "WxH" (or null), [uri] maps a metadata key
+         * to its string value (or null). Absent/blank values are omitted; [keys] is sorted
+         * so identical sessions produce identical dumps.
+         */
+        internal fun metadataDebugPayload(
+            keys: Set<String>,
+            bitmapDim: (String) -> String?,
+            uri: (String) -> String?,
+            session: String,
+        ): MetadataDebugPayload {
+            val bitmaps = LinkedHashMap<String, String>()
+            val uris = LinkedHashMap<String, String>()
+            for (field in METADATA_DEBUG_FIELDS) {
+                if (field.bitmap) {
+                    bitmapDim(field.key)?.takeIf { it.isNotBlank() }?.let { bitmaps[field.wireName] = it }
+                } else {
+                    uri(field.key)?.takeIf { it.isNotBlank() }?.let { uris[field.wireName] = it }
+                }
+            }
+            return MetadataDebugPayload(
+                session = session,
+                keys = keys.sorted(),
+                bitmaps = bitmaps,
+                uris = uris,
+            )
         }
 
         /**

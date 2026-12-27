@@ -82,6 +82,19 @@ data class ArtworkPayload(
 }
 
 @Serializable
+data class MetadataDebugPayload(
+    /** Package of the primary media session the dump describes. */
+    val session: String = "",
+    /** The session metadata's full keySet(), sorted — shows what the app actually exposes. */
+    val keys: List<String> = emptyList(),
+    /** "WxH" dimensions of each artwork bitmap key that is present (ART / ALBUM_ART / DISPLAY_ICON). */
+    val bitmaps: Map<String, String> = emptyMap(),
+    /** URI string of each artwork URI key that is present (ART_URI / ALBUM_ART_URI / DISPLAY_ICON_URI). */
+    val uris: Map<String, String> = emptyMap(),
+    val ts: Long = System.currentTimeMillis(),
+)
+
+@Serializable
 data class DevicePayload(
     val model: String,
     @SerialName("fire_os") val fireOs: String,

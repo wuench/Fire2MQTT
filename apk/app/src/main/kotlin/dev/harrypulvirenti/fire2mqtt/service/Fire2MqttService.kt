@@ -223,6 +223,11 @@ class Fire2MqttService : Service() {
                                 WireJson.encodeToString(event.payload),
                                 retain = true,
                             )
+                            is MediaEvent.MetadataDebug -> client.publish(
+                                TopicSchema.stateMetadataDebug(prefix, deviceId),
+                                WireJson.encodeToString(event.payload),
+                                retain = true,
+                            )
                         }
                     }
             }
