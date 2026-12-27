@@ -2,7 +2,6 @@ package dev.harrypulvirenti.fire2mqtt.media
 
 import android.content.ComponentName
 import android.content.Context
-import android.database.AssetFileDescriptor
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -323,8 +322,7 @@ class MediaSessionWatcher(
 
     /** Fetches art for a `*_URI` metadata value: http(s) pointers (e.g. SmartTube's YouTube
      *  thumbnails) are downloaded, content:///file:// pointers go through the content
-     *  resolver with an image-type request. Any failure surfaces as null and the walk
-     *  continues. */
+     *  resolver. Any failure surfaces as null and the walk continues. */
     private fun fetchUriArtwork(rawUri: String?): Bitmap? {
         val uri = rawUri?.takeIf { it.isNotBlank() } ?: return null
         uriArtCache.get(uri)?.let { return it }
@@ -332,13 +330,8 @@ class MediaSessionWatcher(
         val bitmap = runCatching {
             when (parsed.scheme?.lowercase()) {
                 "http", "https" -> downloadBitmap(uri)
-                "content", "file" -> {
-                    val descriptor: AssetFileDescriptor? = context.contentResolver
-                        .openTypedAssetFileDescriptor(parsed, "image/*", null)
-                    descriptor?.use { d ->
-                        d.inputStream.use { BitmapFactory.decodeStream(it) }
-                    }
-                }
+                "content", "file" -> context.contentResolver
+                    .openInputStream(parsed)?.use { BitmapFactory.decodeStream(it) }
                 else -> null
             }
         }.getOrNull()
