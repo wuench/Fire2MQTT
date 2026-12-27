@@ -22,6 +22,7 @@ import dev.harrypulvirenti.fire2mqtt.mqtt.DevicePayload
 import dev.harrypulvirenti.fire2mqtt.mqtt.Fire2MqttClient
 import dev.harrypulvirenti.fire2mqtt.mqtt.InstalledAppsPayload
 import dev.harrypulvirenti.fire2mqtt.mqtt.MqttConfig
+import dev.harrypulvirenti.fire2mqtt.mqtt.PlaybackPayload
 import dev.harrypulvirenti.fire2mqtt.mqtt.ScreenPayload
 import dev.harrypulvirenti.fire2mqtt.mqtt.TopicSchema
 import dev.harrypulvirenti.fire2mqtt.mqtt.WireJson

@@ -69,15 +69,6 @@ class MediaSessionWatcher(
         var lastArtworkHash: String? = null
         var artworkEmitted = false
 
-        // Fire TV usually has several active sessions at once (the streaming app plus
-        // Alexa/Vizzini media players). They all share one state/playback topic, so we must
-        // publish only the *primary* one — otherwise a background session at STATE_NONE
-        // clobbers the app you're actually watching (e.g. Crunchyroll playing → reported idle).
-        fun emitPrimary() {
-            trySend(MediaEvent.Playback(buildPayload(selectPrimary(controllers))))
-            emitArtwork()
-        }
-
         // Resolves artwork from the primary session's metadata in the user's key order.
         // The emission guard skips the first empty result (don't clobber retained art
         // from before an app restart while the session binding races) and identical hashes.
@@ -88,6 +79,15 @@ class MediaSessionWatcher(
             lastArtworkHash = payload.hash
             artworkEmitted = true
             trySend(MediaEvent.Artwork(payload))
+        }
+
+        // Fire TV usually has several active sessions at once (the streaming app plus
+        // Alexa/Vizzini media players). They all share one state/playback topic, so we must
+        // publish only the *primary* one — otherwise a background session at STATE_NONE
+        // clobbers the app you're actually watching (e.g. Crunchyroll playing → reported idle).
+        fun emitPrimary() {
+            trySend(MediaEvent.Playback(buildPayload(selectPrimary(controllers))))
+            emitArtwork()
         }
 
         fun detachAll() {
