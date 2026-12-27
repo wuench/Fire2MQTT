@@ -17,6 +17,7 @@ class TopicSchemaTest {
     @Test fun stateApps() = assertEquals("home/firestick/state/apps", TopicSchema.stateApps(prefix, deviceId))
 
     @Test fun stateArtwork() = assertEquals("home/firestick/state/artwork", TopicSchema.stateArtwork(prefix, deviceId))
+    @Test fun stateMetadataDebug() = assertEquals("home/firestick/state/metadata_debug", TopicSchema.stateMetadataDebug(prefix, deviceId))
     @Test fun stateScreen() = assertEquals("home/firestick/state/screen", TopicSchema.stateScreen(prefix, deviceId))
     @Test fun stateVolume() = assertEquals("home/firestick/state/volume", TopicSchema.stateVolume(prefix, deviceId))
 

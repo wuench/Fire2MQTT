@@ -151,4 +151,56 @@ class MediaSessionWatcherTest {
         // First real artwork: published even though nothing was emitted yet.
         assertTrue(MediaSessionWatcher.artworkEmissionChanged("cd34", null, false))
     }
+
+    @Test fun `metadata debug probes the six artwork fields`() {
+        assertEquals(
+            listOf("ART", "ALBUM_ART", "DISPLAY_ICON", "ART_URI", "ALBUM_ART_URI", "DISPLAY_ICON_URI"),
+            MediaSessionWatcher.METADATA_DEBUG_FIELDS.map { it.wireName },
+        )
+        assertEquals(3, MediaSessionWatcher.METADATA_DEBUG_FIELDS.count { it.bitmap })
+    }
+
+    @Test fun `metadata debug dump shapes present fields and sorts keys`() {
+        val payload = MediaSessionWatcher.metadataDebugPayload(
+            keys = setOf(
+                MediaMetadata.METADATA_KEY_TITLE,
+                MediaMetadata.METADATA_KEY_ART,
+                MediaMetadata.METADATA_KEY_DISPLAY_TITLE,
+            ),
+            bitmapDim = { key ->
+                when (key) {
+                    MediaMetadata.METADATA_KEY_ART -> "512x512"
+                    MediaMetadata.METADATA_KEY_DISPLAY_ICON -> "120x120"
+                    else -> null
+                }
+            },
+            uri = { key ->
+                if (key == MediaMetadata.METADATA_KEY_ART_URI) "content://media/external/video/media/42" else null
+            },
+            session = "org.smarttube.stable",
+        )
+        assertEquals("org.smarttube.stable", payload.session)
+        assertEquals(
+            listOf(
+                MediaMetadata.METADATA_KEY_ART,
+                MediaMetadata.METADATA_KEY_DISPLAY_TITLE,
+                MediaMetadata.METADATA_KEY_TITLE,
+            ),
+            payload.keys,
+        )
+        assertEquals(mapOf("ART" to "512x512", "DISPLAY_ICON" to "120x120"), payload.bitmaps)
+        assertEquals(mapOf("ART_URI" to "content://media/external/video/media/42"), payload.uris)
+    }
+
+    @Test fun `metadata debug dump omits absent and blank fields`() {
+        val payload = MediaSessionWatcher.metadataDebugPayload(
+            keys = emptySet(),
+            bitmapDim = { key -> if (key == MediaMetadata.METADATA_KEY_ALBUM_ART) " " else null },
+            uri = { key -> if (key == MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI) "" else null },
+            session = "a",
+        )
+        assertTrue(payload.keys.isEmpty())
+        assertTrue(payload.bitmaps.isEmpty())
+        assertTrue(payload.uris.isEmpty())
+    }
 }

@@ -67,4 +67,19 @@ class PayloadsTest {
         assertTrue(json.contains("\"hash\":\"\""), json)
         assertTrue(json.contains("\"ts\":"), json)
     }
+
+    @Test fun `metadata debug payload serializes its diagnostic fields`() {
+        val json = WireJson.encodeToString(
+            MetadataDebugPayload(
+                session = "org.smarttube.stable",
+                keys = listOf("android.media.metadata.TITLE"),
+                bitmaps = mapOf("DISPLAY_ICON" to "512x512"),
+                ts = 1,
+            )
+        )
+        assertTrue(json.contains("\"session\":\"org.smarttube.stable\""), json)
+        assertTrue(json.contains("\"bitmaps\":{\"DISPLAY_ICON\":\"512x512\"}"), json)
+        assertTrue(json.contains("\"uris\":{}"), json)
+        assertTrue(json.contains("\"ts\":1"), json)
+    }
 }
