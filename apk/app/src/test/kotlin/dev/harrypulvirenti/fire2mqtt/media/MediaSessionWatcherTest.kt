@@ -229,4 +229,27 @@ class MediaSessionWatcherTest {
         assertTrue(payload.bitmaps.isEmpty())
         assertTrue(payload.uris.isEmpty())
     }
+
+    @Test fun `icon fallback prefers the session package, else the foreground app`() {
+        assertEquals(
+            "com.silicondust.view",
+            MediaSessionWatcher.iconFallbackPackage("com.silicondust.view", "com.other.app"),
+        )
+        assertEquals("com.silicondust.view", MediaSessionWatcher.iconFallbackPackage("", "com.silicondust.view"))
+        assertEquals("com.silicondust.view", MediaSessionWatcher.iconFallbackPackage(null, "com.silicondust.view"))
+    }
+
+    @Test fun `icon fallback rejects launchers, our own package and blanks`() {
+        // The home screen must clear artwork, not frame it with the Fire TV launcher icon.
+        assertNull(MediaSessionWatcher.iconFallbackPackage("com.amazon.tv.launcher", null))
+        assertNull(MediaSessionWatcher.iconFallbackPackage(null, "com.google.android.apps.tv.launcherx"))
+        assertNull(
+            MediaSessionWatcher.iconFallbackPackage(
+                "dev.harrypulvirenti.fire2mqtt",
+                "dev.harrypulvirenti.fire2mqtt",
+            ),
+        )
+        assertNull(MediaSessionWatcher.iconFallbackPackage("", " "))
+        assertNull(MediaSessionWatcher.iconFallbackPackage(null, null))
+    }
 }

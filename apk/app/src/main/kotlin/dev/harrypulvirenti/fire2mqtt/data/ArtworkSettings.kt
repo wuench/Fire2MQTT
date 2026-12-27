@@ -13,8 +13,9 @@ import dev.harrypulvirenti.fire2mqtt.R
  * decoded bitmaps and they never throw), their `*_URI` companions (string
  * pointers into CDNs or other apps' content providers — fetched by the
  * watcher, which treats a SecurityException, a dead URL or a timeout as "no
- * art" and keeps walking), and finally the session package's launcher icon,
- * which resolves for every app but is generic branding rather than episode art.
+ * art" and keeps walking), and finally the launcher icon — the session
+ * package's, or the foreground app's when no session exists at all — which
+ * resolves for every app but is generic branding rather than episode art.
  */
 enum class ArtworkKey(
     /** The MediaMetadata key to read; empty for [APP_ICON], which reads the package instead. */
@@ -30,8 +31,9 @@ enum class ArtworkKey(
     ALBUM_ART_URI(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, R.string.artwork_key_album_art_uri, Kind.URI),
     DISPLAY_ICON_URI(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI, R.string.artwork_key_display_icon_uri, Kind.URI),
 
-    /** Last resort: the launcher icon of the session's package — not episode art,
-     *  but better than nothing for apps (e.g. SmartTube) that publish no art at all. */
+    /** Last resort: the launcher icon of the session's package — or of the foreground app
+     *  when no session exists at all (live-TV style apps publish none) — not episode art,
+     *  but better than nothing for apps (e.g. SmartTube, HDHomeRun) that publish no art. */
     APP_ICON("", R.string.artwork_key_launcher_icon, Kind.APP_ICON),
     ;
 

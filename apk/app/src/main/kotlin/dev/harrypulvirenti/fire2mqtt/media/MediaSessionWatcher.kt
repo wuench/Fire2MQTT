@@ -19,6 +19,9 @@ import dev.harrypulvirenti.fire2mqtt.data.ArtworkSettings
 import dev.harrypulvirenti.fire2mqtt.mqtt.ArtworkPayload
 import dev.harrypulvirenti.fire2mqtt.mqtt.MetadataDebugPayload
 import dev.harrypulvirenti.fire2mqtt.mqtt.PlaybackPayload
+import dev.harrypulvirenti.fire2mqtt.system.ForegroundAppWatcher
+import dev.harrypulvirenti.fire2mqtt.system.LAUNCHER_PACKAGES
+import dev.harrypulvirenti.fire2mqtt.system.OWN_PACKAGE
 import dev.harrypulvirenti.fire2mqtt.system.SecureSettingsManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -76,6 +79,10 @@ class MediaSessionWatcher(
     private val context: Context,
     private val notificationListenerComponent: ComponentName,
     private val artworkSettings: Flow<ArtworkSettings>,
+    /** The last reported foreground app; consulted only when no session metadata exists. */
+    private val foregroundPackage: () -> String? = { ForegroundAppWatcher.current },
+    /** Emits every reported foreground package, so artwork re-resolves without a session. */
+    foregroundChanges: Flow<String?> = ForegroundAppWatcher.currentPackage,
 ) {
     private val manager = context.getSystemService(MediaSessionManager::class.java)
 
@@ -99,6 +106,9 @@ class MediaSessionWatcher(
         // runs in a cancellable job on the IO dispatcher; the emission guard skips the
         // first empty result (don't clobber retained art from before an app restart while
         // the session binding races) and identical hashes.
+        // With no session metadata at all — live-TV style apps publish no session — the
+        // icon slot stands in keyed on the session or the last foreground app; launchers
+        // and our own package are rejected, so the home screen still clears the art.
         fun emitArtwork() {
             val primary = selectPrimary(controllers)
             val sessionPackage = primary?.packageName.orEmpty()
@@ -111,7 +121,19 @@ class MediaSessionWatcher(
                         }
                     }
                     encodeArtwork(bitmap)
-                } ?: ArtworkPayload.empty()
+                } ?: run {
+                    val iconPackage = if (artworkOrder.any { it.kind == ArtworkKey.Kind.APP_ICON }) {
+                        iconFallbackPackage(sessionPackage, foregroundPackage())
+                    } else {
+                        null
+                    }
+                    val bitmap = iconPackage?.let { pkg ->
+                        withTimeoutOrNull(ARTWORK_RESOLVE_TIMEOUT_MS) {
+                            withContext(Dispatchers.IO) { launcherIcon(pkg) }
+                        }
+                    }
+                    encodeArtwork(bitmap)
+                }
                 if (!artworkEmissionChanged(payload.hash, lastArtworkHash, artworkEmitted)) return@launch
                 lastArtworkHash = payload.hash
                 artworkEmitted = true
@@ -254,10 +276,17 @@ class MediaSessionWatcher(
             }
         }
 
+        // A session-less app (live TV through audio focus only) never fires a session
+        // callback, so foreground-app switches must re-resolve artwork themselves.
+        val foregroundJob = launch {
+            foregroundChanges.collect { emitArtwork() }
+        }
+
         awaitClose {
             bindJob.cancel()
             healJob.cancel()
             orderJob.cancel()
+            foregroundJob.cancel()
             detachAll()
             manager.removeOnActiveSessionsChangedListener(sessionListener)
         }
@@ -484,6 +513,16 @@ class MediaSessionWatcher(
             }
             return null
         }
+
+        /**
+         * Which package's launcher icon stands in when no session metadata exists: the
+         * session's own package when there is one, else the last foreground app. Blank,
+         * launcher and own packages are rejected, so the home screen clears the artwork
+         * instead of framing it with the Fire TV icon. Pure for testing.
+         */
+        internal fun iconFallbackPackage(sessionPackage: String?, foregroundPackage: String?): String? =
+            (sessionPackage.nonBlank() ?: foregroundPackage.nonBlank())
+                ?.takeIf { it != OWN_PACKAGE && it !in LAUNCHER_PACKAGES }
 
         /** One probed field of the metadata-debug dump: wire name + MediaMetadata key. */
         internal data class MetadataDebugField(val wireName: String, val key: String, val bitmap: Boolean)
