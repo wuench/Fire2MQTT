@@ -2,6 +2,7 @@ package dev.harrypulvirenti.fire2mqtt.media
 
 import android.content.ComponentName
 import android.content.Context
+import android.database.AssetFileDescriptor
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -331,11 +332,13 @@ class MediaSessionWatcher(
         val bitmap = runCatching {
             when (parsed.scheme?.lowercase()) {
                 "http", "https" -> downloadBitmap(uri)
-                "content", "file" -> context.contentResolver
-                    .openTypedAssetFileDescriptor(parsed, "image/*", null)
-                    ?.use { descriptor ->
-                        descriptor.inputStream.use { BitmapFactory.decodeStream(it) }
+                "content", "file" -> {
+                    val descriptor: AssetFileDescriptor? = context.contentResolver
+                        .openTypedAssetFileDescriptor(parsed, "image/*", null)
+                    descriptor?.use { d ->
+                        d.inputStream.use { BitmapFactory.decodeStream(it) }
                     }
+                }
                 else -> null
             }
         }.getOrNull()
@@ -362,7 +365,7 @@ class MediaSessionWatcher(
                     bytes.write(buffer, 0, read)
                 }
             }
-            BitmapFactory.decodeByteArray(bytes.toByteArray(), 0, bytes.size)
+            BitmapFactory.decodeByteArray(bytes.toByteArray(), 0, bytes.size())
         } finally {
             connection.disconnect()
         }
