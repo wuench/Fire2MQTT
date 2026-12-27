@@ -90,19 +90,33 @@ class MediaSessionWatcher(
         var artworkEmitted = false
         var lastMetadataDebugSig: String? = null
 
+        // In-flight artwork resolution, replaced on every emit so rapid session changes
+        // can never publish stale art out of order.
+        var artworkJob: Job? = null
+
         // Resolves artwork from the primary session's metadata in the user's key order.
-        // The emission guard skips the first empty result (don't clobber retained art from
-        // before an app restart while the session binding races) and identical hashes.
+        // Resolution can leave the Main thread (URI downloads, package-manager IPC), so it
+        // runs in a cancellable job on the IO dispatcher; the emission guard skips the
+        // first empty result (don't clobber retained art from before an app restart while
+        // the session binding races) and identical hashes.
         fun emitArtwork() {
             val primary = selectPrimary(controllers)
             val sessionPackage = primary?.packageName.orEmpty()
-            val payload = primary?.metadata?.let { metadata ->
-                encodeArtwork(resolveArtworkBitmap(metadata, sessionPackage, artworkOrder))
-            } ?: ArtworkPayload.empty()
-            if (!artworkEmissionChanged(payload.hash, lastArtworkHash, artworkEmitted)) return
-            lastArtworkHash = payload.hash
-            artworkEmitted = true
-            trySend(MediaEvent.Artwork(payload))
+            artworkJob?.cancel()
+            artworkJob = launch {
+                val payload = primary?.metadata?.let { metadata ->
+                    val bitmap = withTimeoutOrNull(ARTWORK_RESOLVE_TIMEOUT_MS) {
+                        withContext(Dispatchers.IO) {
+                            resolveArtworkBitmap(metadata, sessionPackage, artworkOrder)
+                        }
+                    }
+                    encodeArtwork(bitmap)
+                } ?: ArtworkPayload.empty()
+                if (!artworkEmissionChanged(payload.hash, lastArtworkHash, artworkEmitted)) return@launch
+                lastArtworkHash = payload.hash
+                artworkEmitted = true
+                trySend(MediaEvent.Artwork(payload))
+            }
         }
 
         // Diagnostic: dump what the primary session's metadata says about artwork — the
@@ -308,7 +322,8 @@ class MediaSessionWatcher(
 
     /** Fetches art for a `*_URI` metadata value: http(s) pointers (e.g. SmartTube's YouTube
      *  thumbnails) are downloaded, content:///file:// pointers go through the content
-     *  resolver with an image/* request. Any failure surfaces as null and the walk continues. */
+     *  resolver with an image-type request. Any failure surfaces as null and the walk
+     *  continues. */
     private fun fetchUriArtwork(rawUri: String?): Bitmap? {
         val uri = rawUri?.takeIf { it.isNotBlank() } ?: return null
         uriArtCache.get(uri)?.let { return it }
