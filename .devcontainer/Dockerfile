@@ -9,10 +9,21 @@ ARG GRADLE_VERSION=9.5.1
 
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      openjdk-21-jdk-headless openjdk-17-jdk-headless \
+      openjdk-21-jdk-headless \
       python3 python3-venv python3-pip \
       unzip wget ca-certificates usbutils tmux \
  && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# jvmToolchain(17): Debian trixie's feed carries only openjdk-21/25 — 17 was
+# dropped. Temurin 17 from the official Adoptium API (verified HTTP 200 on
+# 2026-12-27, resolves to 17.0.21+2) under /usr/lib/jvm, where Gradle's
+# toolchain scan discovers it like any Debian JDK. JDK 21 stays on apt as
+# the Gradle launcher, matching CI.
+RUN mkdir -p /usr/lib/jvm/temurin-17 \
+ && wget -q -O /tmp/jdk17.tar.gz "https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/jdk/hotspot/normal/eclipse" \
+ && tar -xzf /tmp/jdk17.tar.gz -C /usr/lib/jvm/temurin-17 --strip-components=1 \
+ && rm -f /tmp/jdk17.tar.gz \
+ && /usr/lib/jvm/temurin-17/bin/java -version 2>&1 | head -1
 
 # Gradle runs on JDK 21 (matches CI); the Kotlin jvmToolchain(17) resolves
 # from the preinstalled JDK 17 in /usr/lib/jvm (same layout CI relies on).
