@@ -1421,7 +1421,7 @@ async def test_reconfigure_reprovisions_from_the_configured_release_repo(
     """The entry's release-repo option governs the re-provision download too."""
     _add_mqtt_entry(hass, broker="192.168.1.50", port=1883)
     entry = _reconfigure_entry(hass)
-    entry.options = {CONF_RELEASE_REPO: "wuench/Fire2MQTT"}
+    hass.config_entries.async_update_entry(entry, options={CONF_RELEASE_REPO: "wuench/Fire2MQTT"})
     device = _Device()
     result = await _reconfigure(hass, entry, {CONF_TOPIC_PREFIX: DEFAULT_TOPIC_PREFIX}, device)
     assert result["reason"] == "reconfigure_successful"
