@@ -90,32 +90,19 @@ class MediaSessionWatcher(
         var artworkEmitted = false
         var lastMetadataDebugSig: String? = null
 
-        // In-flight artwork resolution, replaced on every emit so rapid session changes
-        // can never publish stale art out of order.
-        var artworkJob: Job? = null
-
         // Resolves artwork from the primary session's metadata in the user's key order.
-        // Resolution can leave the Main thread (URI downloads, package-manager IPC), so it
-        // runs in a cancellable job; the emission guard skips the first empty result (don't
-        // clobber retained art from before an app restart while the session binding races)
-        // and identical hashes.
+        // The emission guard skips the first empty result (don't clobber retained art from
+        // before an app restart while the session binding races) and identical hashes.
         fun emitArtwork() {
             val primary = selectPrimary(controllers)
-            artworkJob?.cancel()
-            artworkJob = launch {
-                val payload = primary?.metadata?.let { metadata ->
-                    val bitmap = withTimeoutOrNull(ARTWORK_RESOLVE_TIMEOUT_MS) {
-                        withContext(Dispatchers.IO) {
-                            resolveArtworkBitmap(metadata, primary.packageName.orEmpty(), artworkOrder)
-                        }
-                    }
-                    encodeArtwork(bitmap)
-                } ?: ArtworkPayload.empty()
-                if (!artworkEmissionChanged(payload.hash, lastArtworkHash, artworkEmitted)) return@launch
-                lastArtworkHash = payload.hash
-                artworkEmitted = true
-                trySend(MediaEvent.Artwork(payload))
-            }
+            val sessionPackage = primary?.packageName.orEmpty()
+            val payload = primary?.metadata?.let { metadata ->
+                encodeArtwork(resolveArtworkBitmap(metadata, sessionPackage, artworkOrder))
+            } ?: ArtworkPayload.empty()
+            if (!artworkEmissionChanged(payload.hash, lastArtworkHash, artworkEmitted)) return
+            lastArtworkHash = payload.hash
+            artworkEmitted = true
+            trySend(MediaEvent.Artwork(payload))
         }
 
         // Diagnostic: dump what the primary session's metadata says about artwork — the
