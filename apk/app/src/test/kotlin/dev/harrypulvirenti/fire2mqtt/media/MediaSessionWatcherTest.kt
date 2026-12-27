@@ -6,6 +6,7 @@ import android.media.session.PlaybackState
 import io.mockk.every
 import io.mockk.mockk
 import dev.harrypulvirenti.fire2mqtt.data.ArtworkKey
+import dev.harrypulvirenti.fire2mqtt.data.ArtworkSettings
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -114,29 +115,54 @@ class MediaSessionWatcherTest {
         ))
     }
 
-    @Test fun `artwork bitmap walks the key order and stops at the first hit`() {
-        val order = listOf(ArtworkKey.ART, ArtworkKey.ALBUM_ART, ArtworkKey.DISPLAY_ICON)
-        val queried = mutableListOf<String>()
-        assertNull(
-            MediaSessionWatcher.artworkBitmap(order) { key ->
-                queried += key
-                null
+    @Test fun `resolveArtwork walks the order and stops at the first usable hit`() {
+        val order = listOf(ArtworkKey.ART, ArtworkKey.ALBUM_ART, ArtworkKey.ART_URI)
+        val resolved = mutableListOf<ArtworkKey>()
+        val hit = MediaSessionWatcher.resolveArtwork(
+            order = order,
+            isUsable = { it.isNotBlank() },
+            resolve = { key ->
+                resolved += key
+                if (key == ArtworkKey.ALBUM_ART) "album" else null
             },
         )
-        assertEquals(order.map { it.metadataKey }, queried)
+        assertEquals("album", hit)
+        assertEquals(listOf(ArtworkKey.ART, ArtworkKey.ALBUM_ART), resolved)
     }
 
-    @Test fun `artwork bitmap skips a throwing key and keeps walking`() {
-        val order = listOf(ArtworkKey.ART, ArtworkKey.ALBUM_ART)
-        val queried = mutableListOf<String>()
-        assertNull(
-            MediaSessionWatcher.artworkBitmap(order) { key ->
-                queried += key
-                if (key == ArtworkKey.ART.metadataKey) throw IllegalStateException("provider hiccup")
-                null
+    @Test fun `resolveArtwork skips a throwing source and keeps walking`() {
+        val order = listOf(ArtworkKey.ART, ArtworkKey.ART_URI, ArtworkKey.APP_ICON)
+        val resolved = mutableListOf<ArtworkKey>()
+        val hit = MediaSessionWatcher.resolveArtwork(
+            order = order,
+            isUsable = { it.isNotBlank() },
+            resolve = { key ->
+                resolved += key
+                when (key) {
+                    ArtworkKey.ART -> throw IllegalStateException("provider hiccup")
+                    ArtworkKey.APP_ICON -> "icon"
+                    else -> null
+                }
             },
         )
-        assertEquals(order.map { it.metadataKey }, queried)
+        assertEquals("icon", hit)
+        assertEquals(order, resolved)
+    }
+
+    @Test fun `resolveArtwork returns null when every source comes up empty`() {
+        val order = ArtworkSettings.DEFAULT_KEY_ORDER
+        val resolved = mutableListOf<ArtworkKey>()
+        assertNull(
+            MediaSessionWatcher.resolveArtwork(
+                order = order,
+                isUsable = { it.isNotBlank() },
+                resolve = { key ->
+                    resolved += key
+                    null
+                },
+            ),
+        )
+        assertEquals(order, resolved)
     }
 
     @Test fun `artwork emission guard skips identical hashes and the first empty result`() {

@@ -103,9 +103,13 @@
 
     <!-- Artwork priority -->
     <string name="card_artwork">Artwork</string>
-    <string name="artwork_hint">Cover art is taken from the first source that has it. UP / DOWN reorders.</string>
+    <string name="artwork_hint">Cover art is taken from the first source that has it. OK promotes a source one slot; UP / DOWN navigate.</string>
     <string name="artwork_order_hint">Fallback order for cover art</string>
     <string name="artwork_key_art">Track art</string>
     <string name="artwork_key_album_art">Album art</string>
     <string name="artwork_key_display_icon">App icon</string>
+    <string name="artwork_key_art_uri">Track art (URI)</string>
+    <string name="artwork_key_album_art_uri">Album art (URI)</string>
+    <string name="artwork_key_display_icon_uri">App icon (URI)</string>
+    <string name="artwork_key_launcher_icon">Launcher icon</string>
 </resources>

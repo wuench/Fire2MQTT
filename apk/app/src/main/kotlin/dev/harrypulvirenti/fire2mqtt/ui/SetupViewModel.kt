@@ -177,15 +177,16 @@ class SetupViewModel(
         it.copy(confirmDelayMs = it.confirmDelayMs + steps * DetectionSettings.CONFIRM_DELAY_STEP_MS)
     }
 
-    // Artwork priority. UP/DOWN on the dashboard moves one source within the fallback
-    // order; the watcher reads the persisted flow straight away.
+    // Artwork priority. OK/select on the dashboard promotes one source within the fallback
+    // order (the first wraps to the end); the watcher reads the persisted flow straight away.
 
-    /** UP/DOWN from the dashboard's artwork rows; clamped at the ends, persisted by the repo. */
-    fun moveArtworkKey(key: ArtworkKey, delta: Int) {
+    /** OK/select from the dashboard's artwork rows: promotes [key] one slot, wrapping the
+     *  first to the end; persisted by the repo. */
+    fun rotateArtworkKey(key: ArtworkKey) {
         val order = _state.value.artwork.keyOrder.toMutableList()
         val from = order.indexOf(key)
-        val to = (from + delta).coerceIn(0, order.lastIndex)
-        if (from < 0 || from == to) return
+        if (from < 0 || order.size < 2) return
+        val to = if (from == 0) order.lastIndex else from - 1
         order.add(to, order.removeAt(from))
         _state.value = _state.value.copy(artwork = ArtworkSettings(order)).settingsChanged()
         viewModelScope.launch { repository.setArtworkOrder(order) }

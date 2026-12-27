@@ -129,10 +129,12 @@ restart re-publishes after an install/uninstall.
 
 ### `fire2mqtt/<device_id>/state/artwork`
 Published whenever the current track's artwork changes (since `schema_version` 3). The APK walks
-the user-configurable fallback order (track art → album art → app icon by default), downscales to
-512 px JPEG and base64-encodes the result. The integration serves it as the media player's entity
-picture. Retained; identical hashes are never republished, and the first empty result is skipped
-so a service restart does not clobber good art.
+the user-configurable fallback order of seven sources — by default the three bitmap metadata keys
+(track art → album art → display icon), then their URI companions (http(s) downloads and
+content-resolver reads, since 0.12.0), and finally the session app's launcher icon — downscales
+to 512 px JPEG and base64-encodes the result. The integration serves it as the media player's
+entity picture. Retained; identical hashes are never republished, and the first empty result is
+skipped so a service restart does not clobber good art.
 
 ```json
 {

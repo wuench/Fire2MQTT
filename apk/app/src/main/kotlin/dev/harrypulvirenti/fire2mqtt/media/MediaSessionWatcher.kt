@@ -3,12 +3,16 @@ package dev.harrypulvirenti.fire2mqtt.media
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.net.Uri
 import android.os.SystemClock
 import android.util.Base64
+import android.util.LruCache
 import co.touchlab.kermit.Logger
 import dev.harrypulvirenti.fire2mqtt.data.ArtworkKey
 import dev.harrypulvirenti.fire2mqtt.data.ArtworkSettings
@@ -17,6 +21,7 @@ import dev.harrypulvirenti.fire2mqtt.mqtt.MetadataDebugPayload
 import dev.harrypulvirenti.fire2mqtt.mqtt.PlaybackPayload
 import dev.harrypulvirenti.fire2mqtt.system.SecureSettingsManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -24,7 +29,11 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.MessageDigest
 
 private val logger = Logger.withTag("Fire2MQTT/MediaSession")
@@ -46,6 +55,15 @@ private const val LISTENER_STARTUP_RETRY_MS = 1_500L
 private const val MAX_ARTWORK_PX = 512
 private const val ARTWORK_JPEG_QUALITY = 75
 private const val ARTWORK_HASH_CHARS = 16
+
+// URI-art fetches run off the Main thread with these caps: a hung CDN must not
+// stall the artwork pipeline, and a runaway response must not eat the TV's memory.
+private const val ARTWORK_RESOLVE_TIMEOUT_MS = 10_000L
+private const val ARTWORK_HTTP_CONNECT_TIMEOUT_MS = 4_000
+private const val ARTWORK_HTTP_READ_TIMEOUT_MS = 6_000
+private const val ARTWORK_HTTP_MAX_BYTES = 12 * 1024 * 1024
+private const val ARTWORK_URI_CACHE_ENTRIES = 4
+private const val ARTWORK_ICON_CACHE_ENTRIES = 8
 
 /** One emission from [MediaSessionWatcher.mediaEvents]: playback state, artwork, or a metadata-debug dump. */
 sealed interface MediaEvent {
@@ -72,16 +90,33 @@ class MediaSessionWatcher(
         var artworkEmitted = false
         var lastMetadataDebugSig: String? = null
 
+        // In-flight artwork resolution, replaced on every emit so rapid session changes
+        // can never publish stale art out of order.
+        var artworkJob: Job? = null
+
         // Resolves artwork from the primary session's metadata in the user's key order.
-        // The emission guard skips the first empty result (don't clobber retained art
-        // from before an app restart while the session binding races) and identical hashes.
+        // Resolution can leave the Main thread (URI downloads, package-manager IPC), so it
+        // runs in a cancellable job on the IO dispatcher; the emission guard skips the
+        // first empty result (don't clobber retained art from before an app restart while
+        // the session binding races) and identical hashes.
         fun emitArtwork() {
-            val payload = selectPrimary(controllers)?.metadata?.let { extractArtwork(it, artworkOrder) }
-                ?: ArtworkPayload.empty()
-            if (!artworkEmissionChanged(payload.hash, lastArtworkHash, artworkEmitted)) return
-            lastArtworkHash = payload.hash
-            artworkEmitted = true
-            trySend(MediaEvent.Artwork(payload))
+            val primary = selectPrimary(controllers)
+            val sessionPackage = primary?.packageName.orEmpty()
+            artworkJob?.cancel()
+            artworkJob = launch {
+                val payload = primary?.metadata?.let { metadata ->
+                    val bitmap = withTimeoutOrNull(ARTWORK_RESOLVE_TIMEOUT_MS) {
+                        withContext(Dispatchers.IO) {
+                            resolveArtworkBitmap(metadata, sessionPackage, artworkOrder)
+                        }
+                    }
+                    encodeArtwork(bitmap)
+                } ?: ArtworkPayload.empty()
+                if (!artworkEmissionChanged(payload.hash, lastArtworkHash, artworkEmitted)) return@launch
+                lastArtworkHash = payload.hash
+                artworkEmitted = true
+                trySend(MediaEvent.Artwork(payload))
+            }
         }
 
         // Diagnostic: dump what the primary session's metadata says about artwork — the
@@ -255,9 +290,101 @@ class MediaSessionWatcher(
         )
     }
 
-    /** Extracts artwork from [metadata] in [order], downscales, JPEG-encodes. Never throws. */
-    private fun extractArtwork(metadata: MediaMetadata, order: List<ArtworkKey>): ArtworkPayload {
-        val bitmap = artworkBitmap(order) { key -> metadata.getBitmap(key) } ?: return ArtworkPayload.empty()
+    /** Decoded-URI and launcher-icon caches: playback-state churn re-resolves artwork
+     *  often, and re-downloading the same thumbnail or re-IPCing the package manager
+     *  every time is wasteful. Both bounded; an evicted entry just re-fetches next time.
+     *  LruCache is thread-safe; resolves run on the IO dispatcher. */
+    private val uriArtCache = LruCache<String, Bitmap>(ARTWORK_URI_CACHE_ENTRIES)
+    private val iconCache = LruCache<String, Bitmap>(ARTWORK_ICON_CACHE_ENTRIES)
+
+    /**
+     * Walks [order] and returns the first resolvable bitmap: bitmap keys are read straight
+     * from [metadata], URI keys are fetched (http(s) download or content resolver), and
+     * APP_ICON falls back to [sessionPackage]'s launcher icon. A key that fails — provider
+     * hiccup, SecurityException on another app's provider, DNS, 404, undecodable bytes —
+     * is skipped like a missing one. Must be called off the Main thread.
+     */
+    private fun resolveArtworkBitmap(
+        metadata: MediaMetadata,
+        sessionPackage: String,
+        order: List<ArtworkKey>,
+    ): Bitmap? = resolveArtwork(
+        order = order,
+        isUsable = { !it.isRecycled },
+        resolve = { key ->
+            when (key.kind) {
+                ArtworkKey.Kind.BITMAP -> metadata.getBitmap(key.metadataKey)
+                ArtworkKey.Kind.URI -> fetchUriArtwork(metadata.getString(key.metadataKey))
+                ArtworkKey.Kind.APP_ICON -> launcherIcon(sessionPackage)
+            }
+        },
+    )
+
+    /** Fetches art for a `*_URI` metadata value: http(s) pointers (e.g. SmartTube's YouTube
+     *  thumbnails) are downloaded, content:///file:// pointers go through the content
+     *  resolver. Any failure surfaces as null and the walk continues. */
+    private fun fetchUriArtwork(rawUri: String?): Bitmap? {
+        val uri = rawUri?.takeIf { it.isNotBlank() } ?: return null
+        uriArtCache.get(uri)?.let { return it }
+        val parsed = Uri.parse(uri)
+        val bitmap = runCatching {
+            when (parsed.scheme?.lowercase()) {
+                "http", "https" -> downloadBitmap(uri)
+                "content", "file" -> context.contentResolver
+                    .openInputStream(parsed)?.use { BitmapFactory.decodeStream(it) }
+                else -> null
+            }
+        }.getOrNull()
+        if (bitmap != null && !bitmap.isRecycled) uriArtCache.put(uri, bitmap)
+        return bitmap
+    }
+
+    private fun downloadBitmap(url: String): Bitmap? {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        return try {
+            connection.connectTimeout = ARTWORK_HTTP_CONNECT_TIMEOUT_MS
+            connection.readTimeout = ARTWORK_HTTP_READ_TIMEOUT_MS
+            connection.requestMethod = "GET"
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
+            val bytes = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            var total = 0
+            connection.inputStream.use { input ->
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    total += read
+                    if (total > ARTWORK_HTTP_MAX_BYTES) return null
+                    bytes.write(buffer, 0, read)
+                }
+            }
+            BitmapFactory.decodeByteArray(bytes.toByteArray(), 0, bytes.size())
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /** The session package's launcher icon — the last-resort source for apps (SmartTube)
+     *  that publish no art at all. Package visibility is already granted (the installed-apps
+     *  probe enumerates packages), so no new permission is needed. minSdk 25 predates
+     *  Drawable.toBitmap(), so draw into a fresh bitmap instead. */
+    private fun launcherIcon(packageName: String): Bitmap? {
+        if (packageName.isEmpty()) return null
+        iconCache.get(packageName)?.let { return it }
+        val drawable = context.packageManager.getApplicationIcon(packageName)
+        val width = drawable.intrinsicWidth
+        val height = drawable.intrinsicHeight
+        if (width <= 0 || height <= 0) return null
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        drawable.setBounds(0, 0, width, height)
+        drawable.draw(Canvas(bitmap))
+        iconCache.put(packageName, bitmap)
+        return bitmap
+    }
+
+    /** Downscales [bitmap] (when present), JPEG-encodes, hashes. Never throws. */
+    private fun encodeArtwork(bitmap: Bitmap?): ArtworkPayload {
+        if (bitmap == null || bitmap.isRecycled) return ArtworkPayload.empty()
         return runCatching {
             val longest = maxOf(bitmap.width, bitmap.height)
             val scaled = if (longest > MAX_ARTWORK_PX) {
@@ -341,14 +468,19 @@ class MediaSessionWatcher(
         }
 
         /**
-         * Walks [order] and returns the first non-null, unrecycled bitmap. A key that throws
-         * (transient provider hiccup) is skipped like a missing one. Pure for testing;
-         * [getBitmap] reads one metadata key.
+         * Walks [order] and returns the first value [resolve] produces that [isUsable] accepts.
+         * A source that throws (transient provider hiccup, SecurityException on another app's
+         * provider, a dead URL) is skipped like a missing one. Pure for testing: [resolve] maps
+         * one [ArtworkKey] to a result (or null), [isUsable] rejects unusable values.
          */
-        internal fun artworkBitmap(order: List<ArtworkKey>, getBitmap: (String) -> Bitmap?): Bitmap? {
+        internal fun <T> resolveArtwork(
+            order: List<ArtworkKey>,
+            isUsable: (T) -> Boolean,
+            resolve: (ArtworkKey) -> T?,
+        ): T? {
             for (key in order) {
-                val bitmap = runCatching { getBitmap(key.metadataKey) }.getOrNull()
-                if (bitmap != null && !bitmap.isRecycled) return bitmap
+                val value = runCatching { resolve(key) }.getOrNull()
+                if (value != null && isUsable(value)) return value
             }
             return null
         }

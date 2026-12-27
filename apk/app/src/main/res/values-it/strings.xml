@@ -97,9 +97,13 @@
 
     <!-- Priorità della grafica -->
     <string name="card_artwork">Grafica</string>
-    <string name="artwork_hint">La copertina viene presa dalla prima fonte che l\'ha. UP / DOWN riordina.</string>
+    <string name="artwork_hint">La copertina viene presa dalla prima fonte che l\'ha. OK la sposta di un posto verso l\'alto; UP / DOWN navigano.</string>
     <string name="artwork_order_hint">Ordine di priorità per la copertina</string>
     <string name="artwork_key_art">Copertina del brano</string>
     <string name="artwork_key_album_art">Copertina dell\'album</string>
     <string name="artwork_key_display_icon">Icona dell\'app</string>
+    <string name="artwork_key_art_uri">Copertina del brano (URI)</string>
+    <string name="artwork_key_album_art_uri">Copertina dell\'album (URI)</string>
+    <string name="artwork_key_display_icon_uri">Icona dell\'app (URI)</string>
+    <string name="artwork_key_launcher_icon">Icona del launcher</string>
 </resources>
